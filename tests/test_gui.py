@@ -182,7 +182,7 @@ def test_desktop_window_builds_under_a_display(tmp_path):
 
         app = gui.DesktopApp()
         app.show()
-        assert app.nb.get_n_pages() == 8, app.nb.get_n_pages()
+        assert app.nb.get_n_pages() == 9, app.nb.get_n_pages()
 
         from gi.repository import Gtk
 
@@ -199,6 +199,9 @@ def test_desktop_window_builds_under_a_display(tmp_path):
         options = app.nb.get_nth_page(gui.PAGE_OPTIONS)
         sub = find_notebook(options)
         assert sub is not None and sub.get_n_pages() == 4
+        recovery = app.nb.get_nth_page(gui.PAGE_RECOVERY)
+        rec_sub = find_notebook(recovery)
+        assert rec_sub is not None and rec_sub.get_n_pages() == 5
         assert app._startup_page in range(app.nb.get_n_pages())
         app.win.destroy()
         print("window ok")

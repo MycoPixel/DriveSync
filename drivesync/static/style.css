@@ -1,18 +1,48 @@
-/* DriveSync dashboard — original styles, matches the app's blue palette.
-   Themes are selected by data-theme on <body> (light is the default):
-   light | dark | system (dark via the media query) | glass-light |
-   glass-dark | graphite-light | graphite-dark.
-   The accent color lands in --accent/--accent-press, set by app.js from
-   localStorage so every button, link and highlight follows. */
+/* DriveSync dashboard — structural styles.  The palette variables come from
+   the generated /theme.css (drivesync/themes.py), selected by data-theme on
+   <html>; boot.js paints the saved choice before the first frame.  Decorative
+   styles set data-glass="1" and data-glass-intensity="soft|strong".
+   The accent shades land in --accent/--accent-* and are set by app.js from
+   the shared config, so every button, link and highlight follows. */
 :root{
-  --bg:#f5f7fb; --card:#ffffff; --ink:#0b1b3a; --navy:#002f86;
-  --accent:#00b3ff; --accent-press:#009de0; --green:#36c857; --line:#e5e8ef;
-  --muted:#5b6472; --danger:#d64545; --radius:12px;
+  --bg:#f5f7fb; --bg-image:none; --card:#ffffff; --card-solid:#ffffff;
+  --ink:#0b1b3a; --navy:#002f86; --line:#e5e8ef; --muted:#5b6472;
+  --accent:#0b57d0; --accent-press:#0842a0; --accent-soft:#c2e7ff;
+  --accent-ink:#001d35; --accent-rgba:rgba(11,87,208,.35);
+  --ok:#146c2e; --warn:#8a5a12; --green:#36c857; --danger:#d64545;
+  --radius:12px; --shadow:0 12px 30px rgba(16,35,63,.16);
+  --glass-panel:rgba(255,255,255,.58);
+  --glass-panel-strong:rgba(255,255,255,.72);
+  --glass-input:rgba(255,255,255,.68);
+  --glass-hover:rgba(16,35,63,.07);
+  --glass-toast:rgba(16,35,63,.88);
+  --glass-blur:22px; --glass-blur-strong:32px; --glass-noise:.035;
   color-scheme:light;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Excon',ui-sans-serif,system-ui,'Segoe UI',Roboto,Ubuntu,Arial,sans-serif;
-  background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+  background-color:var(--bg);background-image:var(--bg-image);
+  background-attachment:fixed;background-size:cover;background-position:center;
+  color:var(--ink);font-size:15px;line-height:1.5}
+main,.tabs{position:relative;z-index:1}
+
+/* A slow aurora and a whisper of grain sit behind the content only for the
+   glass styles.  They are two fixed pseudo-elements, not one per card, so
+   the whole dashboard keeps a single composited backdrop. */
+body::before,body::after{content:"";position:fixed;inset:-20%;z-index:0;
+  pointer-events:none;opacity:0;transition:opacity .5s ease}
+body::before{background:
+  radial-gradient(38% 34% at 18% 22%,#6fb8ff 0,transparent 62%),
+  radial-gradient(32% 38% at 82% 26%,#b79bff 0,transparent 60%),
+  radial-gradient(42% 36% at 52% 88%,#6fe3c8 0,transparent 62%);
+  filter:blur(70px) saturate(150%)}
+body::after{inset:0;opacity:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
+:root[data-glass="1"] body::before{opacity:.55;animation:aurora-drift 26s ease-in-out infinite alternate}
+:root[data-glass="1"] body::after{opacity:var(--glass-noise)}
+@keyframes aurora-drift{
+  from{transform:translate3d(-3%,-2%,0) scale(1)}
+  to{transform:translate3d(3%,2%,0) scale(1.08)}
+}
 a{color:var(--accent)}
 h3{color:var(--navy);margin-bottom:12px;font-size:17px}
 
@@ -39,14 +69,17 @@ main{padding:20px 28px 60px;max-width:1080px;margin:0 auto}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}
 .kv b{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
 .pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700}
-.pill.on{background:rgba(54,200,87,.15);color:#1d9939}
-.pill.off{background:rgba(214,69,69,.12);color:var(--danger)}
+.pill.on{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.pill.off{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
 .acct-cards{display:flex;flex-direction:column;gap:8px}
 .acct{display:flex;justify-content:space-between;align-items:center;
   border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 
 .btn{border:1px solid transparent;border-radius:8px;padding:10px 18px;font:inherit;
-  font-weight:600;cursor:pointer}
+  font-weight:600;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,
+  background-color .16s ease}
+.btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.btn:active{transform:translateY(0) scale(.985)}
 .btn.primary{background:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent-press)}
 .btn.ghost{background:var(--card);color:var(--accent);border-color:var(--accent)}
@@ -66,7 +99,7 @@ main{padding:20px 28px 60px;max-width:1080px;margin:0 auto}
 .row.end{justify-content:flex-end}
 .row.between{justify-content:space-between}
 .msg{font-size:13.5px;min-height:1.2em}
-.msg.ok{color:#1d9939}.msg.err{color:var(--danger)}
+.msg.ok{color:var(--ok)}.msg.err{color:var(--danger)}
 .banner{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;
   margin:0 0 16px;padding:11px 14px;border-radius:10px;
   border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));
@@ -86,7 +119,7 @@ main{padding:20px 28px 60px;max-width:1080px;margin:0 auto}
 .ev:nth-child(odd){background:var(--bg)}
 .ev .t{color:var(--muted);font-family:ui-monospace,monospace;white-space:nowrap}
 .ev .a{font-weight:700;min-width:150px}
-.ev.conflict .a{color:#b7791f}
+.ev.conflict .a{color:var(--warn)}
 .ev.error .a{color:var(--danger)}
 
 .modal-backdrop{position:fixed;inset:0;background:rgba(11,27,58,.45);display:flex;
@@ -94,6 +127,24 @@ main{padding:20px 28px 60px;max-width:1080px;margin:0 auto}
 .modal{background:var(--card);border-radius:16px;width:min(560px,92vw);max-height:80vh;
   display:flex;flex-direction:column;padding:20px;gap:12px}
 .modal-head{display:flex;justify-content:space-between;align-items:center}
+.palette-modal{width:min(620px,94vw);max-height:70vh}
+.palette-list{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:80px}
+.palette-item{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;
+  border-radius:8px;cursor:pointer}
+.palette-item.active,.palette-item:hover{background:var(--accent-soft);color:var(--accent-ink)}
+.palette-item .kind{color:var(--muted);font-size:12px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.04em}
+.diff-modal{width:min(1100px,96vw)}
+.diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+.diff-grid>div{display:flex;flex-direction:column;min-height:0}
+.diff-label{font-weight:700;font-size:13px;color:var(--muted);margin:4px 0}
+.diff-pane{margin:0;padding:12px;border:1px solid var(--line);border-radius:10px;
+  background:var(--card-solid);overflow:auto;max-height:34vh;white-space:pre-wrap;
+  word-break:break-word;font:13px/1.45 ui-monospace,SFMono-Regular,monospace}
+.diff-merge{width:100%;resize:vertical;padding:10px 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card-solid);color:var(--ink);
+  font:13px/1.45 ui-monospace,SFMono-Regular,monospace}
+@media (max-width:760px){.diff-grid{grid-template-columns:1fr}}
 .picker-path{border-bottom:1px solid var(--line);padding-bottom:10px}
 .picker-list{overflow:auto;flex:1;min-height:200px}
 .picker-item{display:flex;justify-content:space-between;align-items:center;
@@ -102,8 +153,8 @@ main{padding:20px 28px 60px;max-width:1080px;margin:0 auto}
 .picker-item svg{width:18px;height:18px;flex:0 0 auto}
 
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
-  background:var(--navy);color:#fff;padding:12px 22px;border-radius:10px;
-  font-weight:600;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  background:var(--glass-toast);color:#fff;padding:12px 22px;border-radius:10px;
+  font-weight:600;z-index:60;box-shadow:var(--shadow)}
 .hidden{display:none!important}
 .muted{color:var(--muted)}
 .small{font-size:13px}
@@ -133,135 +184,104 @@ main{padding:20px 28px 60px;max-width:1080px;margin:0 auto}
 .theme-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .lbl{font-weight:600;font-size:13.5px;color:var(--muted)}
 
-/* dark theme (explicit choice) */
-body[data-theme="dark"]{
-  --bg:#12161f; --card:#1b212d; --ink:#e8ecf4; --navy:#9cc2ff;
-  --accent:#38b6ff; --accent-press:#259fe6; --line:#2a3242;
-  --muted:#98a2b3; --danger:#ff7b7b;
-  color-scheme:dark;
-}
-/* system: follows the OS setting, exactly like the media-query era */
-@media (prefers-color-scheme: dark){
-  body[data-theme="system"], body:not([data-theme]){
-    --bg:#12161f; --card:#1b212d; --ink:#e8ecf4; --navy:#9cc2ff;
-    --accent:#38b6ff; --accent-press:#259fe6; --line:#2a3242;
-    --muted:#98a2b3; --danger:#ff7b7b;
-    color-scheme:dark;
-  }
-}
+/* custom colour picker + "match desktop" accent chip */
+.swatch-system{background-image:linear-gradient(135deg,
+  #0B57D0 0 25%,#00796B 25% 50%,#C2185B 50% 75%,#E65100 75% 100%)}
+.swatch.accent-custom{border:2px solid var(--line);background:none;
+  padding:0;overflow:hidden}
+.swatch.accent-custom::-webkit-color-swatch-wrapper{padding:0}
+.swatch.accent-custom::-webkit-color-swatch{border:0;border-radius:8px}
+.swatch.accent-custom::-moz-color-swatch{border:0;border-radius:8px}
 
-/* graphite: near-monochrome, hairline borders — light and dark */
-body[data-theme="graphite-light"]{
-  --bg:#f5f5f7; --card:#ffffff; --ink:#1d1d20; --navy:#26262a;
-  --accent:#5f6368; --accent-press:#4a4d52; --line:#dcdce1;
-  --muted:#5f5f66; --danger:#b3261e;
-  color-scheme:light;
-}
-body[data-theme="graphite-dark"]{
-  --bg:#1b1b1d; --card:#26262a; --ink:#e6e6ea; --navy:#c9c9cf;
-  --accent:#7d8590; --accent-press:#636b76; --line:#343438;
-  --muted:#a2a2a9; --danger:#ff7b7b;
-  color-scheme:dark;
-}
-
-/* glass: translucent layered panels over a gradient — light and dark.
-   Real backdrop blur where the browser supports it (the GTK side
-   approximates it with layered alpha and hairline borders). */
-body[data-theme="glass-light"]{
-  --bg:#e8f0fc; --card:rgba(255,255,255,.58); --ink:#10233f; --navy:#173b6b;
-  --accent:#0b57d0; --accent-press:#0842a0; --line:rgba(16,35,63,.14);
-  --muted:rgba(16,35,63,.68); --danger:#b3261e;
-  --glass-bg:linear-gradient(160deg,#eef5ff 0%,#dce8f8 52%,#f7faff 100%);
-  --glass-panel:rgba(255,255,255,.58);
-  --glass-panel-strong:rgba(255,255,255,.72);
-  --glass-input:rgba(255,255,255,.68);
-  --glass-hover:rgba(16,35,63,.07);
-  --glass-toast:rgba(16,35,63,.88);
-  --radius:20px;
-  color-scheme:light;
-}
-body[data-theme="glass-dark"]{
-  --bg:#1b2432; --card:rgba(255,255,255,.08); --ink:#f2f6ff; --navy:#dce6ff;
-  --accent:#7cabff; --accent-press:#5b8be6; --line:rgba(255,255,255,.16);
-  --muted:rgba(233,240,255,.75); --danger:#ff9c9c;
-  --glass-bg:linear-gradient(160deg,#3a4a66 0%,#1b2432 55%,#10141c 100%);
-  --glass-panel:rgba(255,255,255,.08);
-  --glass-panel-strong:rgba(255,255,255,.12);
-  --glass-input:rgba(8,12,20,.35);
-  --glass-hover:rgba(255,255,255,.10);
-  --glass-toast:rgba(16,20,28,.85);
-  --radius:20px;
-  color-scheme:dark;
-}
-body[data-theme="glass-light"],
-body[data-theme="glass-dark"]{
-  background:var(--glass-bg) fixed;
-}
-body[data-theme="glass-light"] .card,
-body[data-theme="glass-dark"] .card,
-body[data-theme="glass-light"] .topbar,
-body[data-theme="glass-dark"] .topbar,
-body[data-theme="glass-light"] .acct,
-body[data-theme="glass-dark"] .acct{
-  background:var(--glass-panel);
-  -webkit-backdrop-filter:blur(14px) saturate(140%);
-  backdrop-filter:blur(14px) saturate(140%);
-}
-body[data-theme="glass-light"] .modal,
-body[data-theme="glass-dark"] .modal{
+/* ---- liquid glass -------------------------------------------------- */
+/* One shared backdrop on the surfaces that overlap moving content; cards
+   are translucent tints with a specular rim and a sheen.  Per-card
+   backdrop-filter would create dozens of GPU layers for no visual gain. */
+:root[data-glass="1"] .topbar,
+:root[data-glass="1"] .modal,
+:root[data-glass="1"] .pair-menu-list{
   background:var(--glass-panel-strong);
-  -webkit-backdrop-filter:blur(18px) saturate(150%);
-  backdrop-filter:blur(18px) saturate(150%);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(180%) brightness(1.05);
+  backdrop-filter:blur(var(--glass-blur)) saturate(180%) brightness(1.05);
+  border-color:var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),var(--shadow);
 }
-body[data-theme="glass-light"] .toast,
-body[data-theme="glass-dark"] .toast{
+:root[data-glass="1"][data-glass-intensity="strong"] .topbar,
+:root[data-glass="1"][data-glass-intensity="strong"] .modal,
+:root[data-glass="1"][data-glass-intensity="strong"] .pair-menu-list{
+  -webkit-backdrop-filter:blur(var(--glass-blur-strong)) saturate(200%) brightness(1.06);
+  backdrop-filter:blur(var(--glass-blur-strong)) saturate(200%) brightness(1.06);
+}
+:root[data-glass="1"] .card,
+:root[data-glass="1"] .metric-card,
+:root[data-glass="1"] .pair-card,
+:root[data-glass="1"] .acct,
+:root[data-glass="1"] .rec-block{
+  background:linear-gradient(135deg,
+    color-mix(in srgb,var(--glass-panel) 88%,#fff 12%),
+    var(--glass-panel));
+  border-color:var(--line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 0 rgba(0,0,0,.06),var(--shadow);
+  position:relative;
+}
+:root[data-glass="1"] :is(.card,.metric-card,.pair-card,.acct,.rec-block)::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,rgba(255,255,255,.45),transparent 32% 68%,rgba(255,255,255,.12));
+  mix-blend-mode:screen;opacity:.55;
+}
+:root[data-glass="1"] .tabs button.active{
+  background:var(--glass-panel-strong);border-color:var(--line);
+  -webkit-backdrop-filter:blur(16px) saturate(160%);
+  backdrop-filter:blur(16px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
+}
+:root[data-glass="1"] .chip{
+  background:color-mix(in srgb,var(--glass-panel) 80%,transparent);
+  border-color:var(--line);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+}
+:root[data-glass="1"] .toast{
   background:var(--glass-toast);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
 }
-body[data-theme="glass-light"] .ev:nth-child(odd),
-body[data-theme="glass-dark"] .ev:nth-child(odd){
+:root[data-glass="1"] .ev:nth-child(odd),
+:root[data-glass="1"] .picker-item:hover,
+:root[data-glass="1"] .crumbs .crumb:hover,
+:root[data-glass="1"] .drive-row.is-folder:hover td{
   background:var(--glass-hover);
 }
-body[data-theme="glass-light"] .picker-item:hover,
-body[data-theme="glass-dark"] .picker-item:hover{
-  background:var(--glass-hover);
+:root[data-glass="1"] .form-grid input,
+:root[data-glass="1"] .form-grid select,
+:root[data-glass="1"] .form-grid textarea,
+:root[data-glass="1"] label.inline select,
+:root[data-glass="1"] label.inline input{
+  background:var(--glass-input);color:var(--ink);border-color:var(--line);
 }
-body[data-theme="glass-light"] .form-grid input,
-body[data-theme="glass-dark"] .form-grid input,
-body[data-theme="glass-light"] .form-grid select,
-body[data-theme="glass-dark"] .form-grid select,
-body[data-theme="glass-light"] .form-grid textarea,
-body[data-theme="glass-dark"] .form-grid textarea{
-  background:var(--glass-input);color:var(--ink);border-color:var(--line)}
-
 /* the decorative styles keep ghost/danger buttons transparent */
-body[data-theme="dark"] .btn.ghost,body[data-theme="dark"] .btn.danger,
-body[data-theme="graphite-light"] .btn.ghost,
-body[data-theme="graphite-light"] .btn.danger,
-body[data-theme="graphite-dark"] .btn.ghost,
-body[data-theme="graphite-dark"] .btn.danger,
-body[data-theme="glass-light"] .btn.ghost,
-body[data-theme="glass-light"] .btn.danger,
-body[data-theme="glass-dark"] .btn.ghost,
-body[data-theme="glass-dark"] .btn.danger{
-  background:transparent}
+:root[data-glass="1"] .btn.ghost,
+:root[data-glass="1"] .btn.danger{background:transparent}
 
-/* status colors on dark surfaces need brighter ink */
-body[data-theme="dark"] .pill.on,
-body[data-theme="graphite-dark"] .pill.on,
-body[data-theme="glass-dark"] .pill.on{background:rgba(54,200,87,.2);color:#5fdf7e}
-body[data-theme="dark"] .pill.off,
-body[data-theme="graphite-dark"] .pill.off,
-body[data-theme="glass-dark"] .pill.off{background:rgba(214,69,69,.18);color:#ff9c9c}
-body[data-theme="dark"] .msg.ok,
-body[data-theme="graphite-dark"] .msg.ok,
-body[data-theme="glass-dark"] .msg.ok{color:#5fdf7e}
-body[data-theme="dark"] .ev.conflict .a,
-body[data-theme="graphite-dark"] .ev.conflict .a,
-body[data-theme="glass-dark"] .ev.conflict .a{color:#ffbf5e}
-body[data-theme="dark"] .toast,
-body[data-theme="graphite-dark"] .toast,
-body[data-theme="glass-dark"] .toast{box-shadow:0 10px 30px rgba(0,0,0,.6)}
+/* accessibility: honour the OS "reduce transparency" preference */
+@media (prefers-reduced-transparency: reduce){
+  :root[data-glass="1"] body::before,
+  :root[data-glass="1"] body::after{opacity:0;animation:none}
+  :root[data-glass="1"] .card,
+  :root[data-glass="1"] .metric-card,
+  :root[data-glass="1"] .pair-card,
+  :root[data-glass="1"] .acct,
+  :root[data-glass="1"] .rec-block,
+  :root[data-glass="1"] .topbar,
+  :root[data-glass="1"] .modal,
+  :root[data-glass="1"] .pair-menu-list,
+  :root[data-glass="1"] .tabs button.active{
+    background:var(--card-solid);backdrop-filter:none;-webkit-backdrop-filter:none;
+    box-shadow:none;
+  }
+  :root[data-glass="1"] :is(.card,.metric-card,.pair-card,.acct,.rec-block)::after{
+    display:none;
+  }
+}
 input[type="search"],input[type="text"],input[type="number"],input[type="password"],input[type="time"]{color-scheme:light dark}
 
 /* Phase 2.1 — responsive dashboard summary */
@@ -327,11 +347,11 @@ label.inline.grow input{width:100%}
 .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;
   padding:2px 9px;font-size:12px;font-weight:700;border:1px solid var(--line);
   background:var(--bg);color:var(--ink);white-space:nowrap}
-.chip.state-on{background:rgba(54,200,87,.16);color:#1d9939;border-color:transparent}
-.chip.state-off{background:rgba(214,69,69,.13);color:var(--danger);border-color:transparent}
-.chip.state-warn{background:rgba(183,121,31,.16);color:#8a5a12;border-color:transparent}
-.chip.info{background:rgba(11,87,208,.10);color:var(--navy);border-color:transparent}
-.chip.error{background:rgba(214,69,69,.13);color:var(--danger);border-color:transparent}
+.chip.state-on{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok);border-color:transparent}
+.chip.state-off{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);border-color:transparent}
+.chip.state-warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);border-color:transparent}
+.chip.info{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--navy);border-color:transparent}
+.chip.error{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);border-color:transparent}
 .pair-menu{position:relative}
 .pair-menu summary{list-style:none;cursor:pointer;display:inline-block}
 .pair-menu summary::-webkit-details-marker{display:none}

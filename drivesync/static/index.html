@@ -6,6 +6,11 @@
 <meta name="drivesync-token" content="__DRIVESYNC_API_TOKEN__">
 <title>DriveSync — Google Drive sync for Linux</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b57d0">
+<script src="boot.js"></script>
 </head>
 <body>
 <header class="topbar">
@@ -18,6 +23,8 @@
     <span>DriveSync</span>
     <small id="version"></small>
   </div>
+  <button id="paletteBtn" class="btn ghost" data-i18n="Search or run a command…"
+          title="Ctrl/⌘ K">⌘K</button>
   <button id="syncNowBtn" class="btn primary" data-i18n="Sync now">Sync now</button>
 </header>
 
@@ -387,6 +394,7 @@
       <div class="appearance">
         <div class="row wrap" id="themeBtns"></div>
         <div class="row wrap" id="accentBtns"></div>
+        <div class="row wrap" id="glassBtns"></div>
         <div class="row">
           <button class="btn ghost small" id="langBtn"></button>
         </div>
@@ -472,6 +480,29 @@
           <input id="setMeteredBw" type="number" min="0" max="1048576">
         </label>
         <label class="check">
+          <input id="setRespectBattery" type="checkbox">
+          <span data-i18n-html="set.battery">Respect battery power <span class="muted">(defer or throttle automatic passes while on battery; manual syncs always run)</span></span>
+        </label>
+        <label>
+          <span data-i18n-html="set.batteryaction">On battery power <span class="muted">(pause defers automatic passes; throttle caps transfers below)</span></span>
+          <select id="setBatteryAction">
+            <option value="pause" data-i18n="Pause automatic sync">Pause automatic sync</option>
+            <option value="throttle" data-i18n="Throttle to the cap below">Throttle to the cap below</option>
+          </select>
+        </label>
+        <label>
+          <span data-i18n-html="set.batterybw">Battery throttle cap <span class="muted">(KB/s while on battery and throttling is on; 0 = no cap)</span></span>
+          <input id="setBatteryBw" type="number" min="0" max="1048576">
+        </label>
+        <label class="check">
+          <input id="setIdleOnly" type="checkbox">
+          <span data-i18n-html="set.idleonly">Sync only while the desktop is idle <span class="muted">(automatic passes wait for no input; manual syncs always run)</span></span>
+        </label>
+        <label>
+          <span data-i18n-html="set.idleseconds">Idle for at least <span class="muted">(seconds before an automatic pass may start)</span></span>
+          <input id="setIdleSeconds" type="number" min="5" max="86400">
+        </label>
+        <label class="check">
           <input id="setDigest" type="checkbox">
           <span data-i18n-html="set.digest">Daily digest notification <span class="muted">(once a day, a summary of what synced — as a desktop notification and in the activity log)</span></span>
         </label>
@@ -503,6 +534,18 @@
         <label>
           <span data-i18n-html="set.ignores">Ignore patterns <span class="muted">(one per line, glob style)</span></span>
           <textarea id="setIgnores" rows="6" spellcheck="false"></textarea>
+        </label>
+        <label>
+          <span data-i18n-html="set.presync">Pre-sync hook <span class="muted">(optional shell command, once per pass before scanning)</span></span>
+          <input id="setPreHook" type="text" spellcheck="false" placeholder="e.g. rsync -a ~/notes /backup/">
+        </label>
+        <label>
+          <span data-i18n-html="set.postsync">Post-sync hook <span class="muted">(optional shell command, once per pass after the summary)</span></span>
+          <input id="setPostHook" type="text" spellcheck="false" placeholder="e.g. notify-send 'DriveSync finished'">
+        </label>
+        <label>
+          <span data-i18n-html="set.hooktimeout">Hook timeout <span class="muted">(seconds; a hung hook is stopped and logged)</span></span>
+          <input id="setHookTimeout" type="number" min="1" max="3600">
         </label>
         <div class="row end">
           <button type="submit" class="btn primary" data-i18n="Save settings">Save settings</button>
@@ -621,6 +664,21 @@
   </div>
 </div>
 
+<!-- command palette / global search -->
+<div class="modal-backdrop hidden" id="paletteBackdrop" role="dialog" aria-modal="true">
+  <div class="modal palette-modal">
+    <div class="modal-head">
+      <h3 data-i18n="Search or run a command…">Search or run a command…</h3>
+      <button class="icon-btn" id="paletteClose">✕</button>
+    </div>
+    <input id="paletteInput" type="search" autocomplete="off" spellcheck="false"
+           placeholder="Type a section, pair or action…" data-i18n-ph="Type a section, pair or action…">
+    <div id="paletteList" class="palette-list" role="listbox"></div>
+    <p class="muted small" data-i18n="↑ ↓ to choose · Enter to run · Esc to close">
+      ↑ ↓ to choose · Enter to run · Esc to close</p>
+  </div>
+</div>
+
 <!-- conflict copies modal -->
 <div class="modal-backdrop hidden" id="conflictsBackdrop" role="dialog" aria-modal="true">
   <div class="modal">
@@ -632,6 +690,35 @@
       keep-both policy. Pick which side to keep — the copy wins at the original
       path, the original stays and the copy is discarded, or leave both.</p>
     <div id="conflictsList" class="picker-list"><p class="muted" data-i18n="loading…">loading…</p></div>
+  </div>
+</div>
+
+<!-- conflict diff / merge viewer -->
+<div class="modal-backdrop hidden" id="diffBackdrop" role="dialog" aria-modal="true">
+  <div class="modal diff-modal">
+    <div class="modal-head">
+      <h3 id="diffTitle">Compare conflict</h3>
+      <button class="icon-btn" id="diffClose">✕</button>
+    </div>
+    <p class="muted small" id="diffHint"></p>
+    <div class="diff-grid">
+      <div>
+        <div class="diff-label" id="diffCopyLabel">Conflict copy</div>
+        <pre class="diff-pane" id="diffCopy"></pre>
+      </div>
+      <div>
+        <div class="diff-label" id="diffOriginalLabel">Original</div>
+        <pre class="diff-pane" id="diffOriginal"></pre>
+      </div>
+    </div>
+    <label class="diff-label" for="diffMerge">Merged result</label>
+    <textarea id="diffMerge" class="diff-merge" rows="8" spellcheck="false"></textarea>
+    <p class="msg small" id="diffMsg"></p>
+    <div class="row wrap">
+      <button class="btn primary small" id="diffSave">Save merged result</button>
+      <button class="btn ghost small" id="diffUseCopy">Use the copy</button>
+      <button class="btn ghost small" id="diffUseOriginal">Use the original</button>
+    </div>
   </div>
 </div>
 

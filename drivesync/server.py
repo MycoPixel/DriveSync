@@ -23,6 +23,7 @@ from . import __version__
 from . import conflicts
 from . import engine
 from . import recovery
+from . import themes
 from .auth import (AuthCancelled, AuthError, ReauthRequired,
                    access_token_persisting, interactive_auth, revoke_token,
                    token_from_json, validate_client, whoami)
@@ -41,8 +42,10 @@ CONTENT_SECURITY_POLICY = "; ".join((
     "default-src 'none'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self'",
+    "img-src 'self' data:",
     "connect-src 'self'",
+    "manifest-src 'self'",
+    "worker-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
     "object-src 'none'",
@@ -249,6 +252,18 @@ def create_app(store: Store, worker=None, api_token=None):
         # the page embeds the per-server API token; never let a shared cache
         # or the back/forward cache keep a stale copy
         resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.get("/theme.css")
+    def theme_css():
+        """Generated palette variables, so themes live in one place.
+
+        Served before the static catch-all; the dashboard links this after
+        style.css and switches palettes with data-theme on <html>.
+        """
+        resp = make_response(themes.web_theme_css())
+        resp.headers["Content-Type"] = "text/css; charset=utf-8"
+        resp.headers["Cache-Control"] = "no-cache"
         return resp
 
     @app.get("/<path:filename>")
@@ -707,13 +722,32 @@ def create_app(store: Store, worker=None, api_token=None):
         pair = store.pair(pair_id)
         if not pair:
             return api_error("pair not found", 404)
+        drive = drive_for(pair["account_id"])
         try:
-            result = engine.preview_pair(store, load_config(), pair,
-                                         drive_for(pair["account_id"]))
+            result = engine.preview_pair(store, load_config(), pair, drive)
         except (DriveError, AuthError) as exc:
             return api_error(f"Drive error: {exc}", 502)
         except Exception as exc:
             return api_error(str(exc))
+        # Pre-flight storage check: the preview already knows the upload
+        # payload, so compare it with the account's remaining quota. A
+        # missing quota (shared drives, odd scopes) simply omits the block.
+        try:
+            quota = drive.about().get("storageQuota") or {}
+            limit = int(quota.get("limit") or 0)
+            usage = int(quota.get("usage") or 0)
+            free = max(0, limit - usage) if limit else None
+            upload_bytes = sum(
+                int((result.get("sizes") or [])[i] or 0)
+                for i, op in enumerate(result.get("ops") or [])
+                if op and op[0] == "upload")
+            result["quota"] = {"limit": limit, "usage": usage,
+                               "free": free, "upload_bytes": upload_bytes}
+            if free is not None:
+                result["quota_shortfall"] = max(0, upload_bytes - free)
+        except (DriveError, AuthError, ValueError, TypeError,
+                AttributeError):
+            pass
         result["ops"] = result["ops"][:500]
         for key in ("reasons", "sizes", "destructive"):
             if key in result:
@@ -754,6 +788,38 @@ def create_app(store: Store, worker=None, api_token=None):
             return api_error(f"Drive error: {exc}", 502)
         if worker is not None:
             worker.sync_now(pair_id)   # let the next pass settle the base
+        return jsonify({"ok": True, "result": result})
+
+    @app.get("/api/pairs/<int:pair_id>/conflicts/preview")
+    def conflicts_preview(pair_id):
+        """Both local sides of a conflict copy, for the side-by-side viewer."""
+        pair = store.pair(pair_id)
+        if not pair:
+            return api_error("pair not found", 404)
+        try:
+            data = conflicts.conflict_preview(
+                store, pair, request.args.get("path") or "")
+        except ValueError as exc:
+            return api_error(str(exc))
+        return jsonify({"ok": True, **data})
+
+    @app.post("/api/pairs/<int:pair_id>/conflicts/merge")
+    def conflicts_merge(pair_id):
+        """Save a hand-merged text over the original and drop the copy."""
+        pair = store.pair(pair_id)
+        if not pair:
+            return api_error("pair not found", 404)
+        data = json_body()
+        try:
+            result = conflicts.merge_conflict(
+                store, pair, drive_for(pair["account_id"]),
+                data.get("path") or "", data.get("text"))
+        except ValueError as exc:
+            return api_error(str(exc))
+        except (DriveError, AuthError) as exc:
+            return api_error(f"Drive error: {exc}", 502)
+        if worker is not None:
+            worker.sync_now(pair_id)
         return jsonify({"ok": True, "result": result})
 
     # ---- recovery (Phase 2.6) ----------------------------------------
@@ -969,6 +1035,12 @@ def create_app(store: Store, worker=None, api_token=None):
             {"id": e["id"], "ts": to_local(e["ts"]), "pair_id": e["pair_id"],
              "level": e["level"], "action": e["action"],
              "path": e["rel_path"], "message": e["message"]} for e in rows]})
+
+    # ---- appearance --------------------------------------------------
+    @app.get("/api/themes")
+    def themes_manifest():
+        """Theme keys, labels, groups, accent shades and the desktop accent."""
+        return jsonify({"ok": True, **themes.manifest()})
 
     # ---- settings ----------------------------------------------------
     @app.get("/api/settings")

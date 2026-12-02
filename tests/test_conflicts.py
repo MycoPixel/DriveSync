@@ -4,8 +4,8 @@ import os
 
 import pytest
 
-from drivesync.conflicts import list_conflicts, parse_conflict_name, \
-    resolve_conflict
+from drivesync.conflicts import conflict_preview, list_conflicts, \
+    merge_conflict, parse_conflict_name, resolve_conflict
 
 
 def _write(path, data):
@@ -118,3 +118,28 @@ def test_unknown_copy_is_rejected(env):
                          "a.conflict-20240102-030405.txt", "keep_both")
     with pytest.raises(ValueError):
         resolve_conflict(env.store, env.pair, env.drive, "x.txt", "bogus")
+
+
+def test_preview_returns_both_text_sides(env):
+    copy = _make_conflict(env)
+    data = conflict_preview(env.store, env.pair, copy.name)
+    assert data["copy"]["text"] == "local edit"
+    assert data["original"]["text"] == "remote edit"
+    assert data["copy"]["binary"] is False
+    with pytest.raises(ValueError):
+        conflict_preview(env.store, env.pair, "a.txt")
+
+
+def test_merge_writes_the_hand_merged_text_and_drops_the_copy(env):
+    copy = _make_conflict(env)
+    merged = "line one\nline two\n"
+    merge_conflict(env.store, env.pair, env.drive, copy.name, merged)
+    assert not copy.exists()
+    assert (env.local / "a.txt").read_text() == merged
+    assert env.drive.read_remote("a.txt") == merged.encode()
+    assert env.store.base_get(env.pair["id"], copy.name) is None
+    stats, ok = env.sync()
+    assert ok and stats.conflicts == 0 and stats.pushed == 0 \
+        and stats.pulled == 0
+    with pytest.raises(ValueError):
+        merge_conflict(env.store, env.pair, env.drive, copy.name, "late")

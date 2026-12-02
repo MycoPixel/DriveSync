@@ -5,6 +5,76 @@ Older entries below 0.2.1 are summarized from the git history.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-01
+
+The appearance and recovery release. DriveSync gains a real theme engine with
+sixteen palettes and liquid glass, a desktop Recovery tab, conflict comparison
+and hand-merging, a command palette, optional sync hooks, battery/idle-aware
+passes and file-manager context actions.
+
+### Added
+- **Sixteen themes, one source of truth.** System, Light, Dark, Liquid glass
+  light/dark, Aurora light/dark, Graphite light/dark, Nord light/dark,
+  Catppuccin Latte/Mocha, AMOLED, High contrast and Paper are defined in
+  `drivesync/themes.py`; the dashboard loads a generated `/theme.css` before
+  first paint, so switching themes no longer flashes the default palette.
+- **Liquid glass done properly** for the glass, aurora and paper styles:
+  layered backdrop, grain, specular rims and backdrop blur, with an
+  **Off / Soft / Strong** glass-intensity control and an automatic
+  reduced-transparency fallback.
+- **Custom and desktop accents.** *Match desktop* reads GNOME 47's
+  `accent-color` or KDE's selection color; any `#RRGGBB` color is accepted
+  and matching light/dark shades are derived automatically.
+- **Desktop Recovery tab** with five pages mirroring the dashboard: held
+  deletions, the local trash, kept previous versions, the account-wide Drive
+  trash and the recovery decision log.
+- **Conflict comparison and merging.** **Compare…** opens a side-by-side
+  text viewer and a hand-merge editor; saving writes the merged text,
+  uploads it and removes the copy. Binary files fall back to *Use the copy*
+  / *Use the original*.
+- **Command palette.** `Ctrl/⌘ K` searches sections, pairs and actions
+  (Preview, Conflicts, Edit pair, Sync now, switch language). The tray menu
+  gained a **Recovery** entry, and `/#recovery`, `/#pairs`, … are deep links.
+- **Optional sync hooks.** `pre_sync_hook` / `post_sync_hook` run a shell
+  command once per pass with a configurable `hook_timeout`; output and
+  failures are logged and never abort the pass.
+- **Battery and idle awareness.** Automatic passes can pause or throttle on
+  battery (`respect_battery`, `battery_action`, `battery_bandwidth_kb`) and
+  can wait until the desktop is idle (`idle_only`, `idle_seconds`). Detection
+  is best-effort and fails open; manual syncs always run.
+- **Quota pre-flight.** The preview sums the upload payload and compares it
+  with the account's remaining Drive quota, warning about a shortfall before
+  anything is transferred.
+- **File-manager integrations.** `drivesync integrations install` adds a
+  **Sync with DriveSync** action to Nautilus/GNOME Files and Dolphin for the
+  selected folder; `status` and `remove` manage it again.
+- **Installable PWA.** A manifest, icon and service worker cache only the
+  dashboard shell; API responses are always fetched live.
+
+### Changed
+- Theme palette tokens are now generated (`--bg`, `--card`, `--glass-*`,
+  accent shades, `color-scheme`); `style.css` keeps only structure and
+  decorative rules, and every colour follows the active palette.
+- The desktop Options page picks from the same sixteen themes and the same
+  accent choices as the dashboard, including glass intensity.
+- The desktop Options page gains a **Sync hooks** section and a **Power**
+  section, keeping the web/desktop option set in step (covered by
+  `tests/test_settings_parity.py`).
+
+### Fixed
+- Saving a merged conflict is size-limited so an oversized browser payload
+  cannot exhaust memory.
+- The preview endpoint tolerates a Drive client that cannot report quota
+  instead of failing the whole preview.
+
+### Engineering
+- New modules: `drivesync/hooks.py`, `drivesync/powerstate.py`,
+  `drivesync/integrations.py`; new static assets `boot.js`, `manifest.webmanifest`,
+  `icon.svg` and `sw.js`.
+- Tests cover the theme manifest and palettes, custom/system accents, hooks,
+  battery/idle probes, conflict preview/merge, PWA routes, settings parity and
+  file-manager integrations.
+
 ## [0.8.0] - 2026-11-26
 
 ### Added

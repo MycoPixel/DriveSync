@@ -42,6 +42,7 @@ from . import i18n  # noqa: E402
 from . import instance  # noqa: E402
 from . import notify  # noqa: E402
 from . import present  # noqa: E402
+from . import recovery  # noqa: E402
 from . import themes  # noqa: E402
 
 from . import __version__  # noqa: E402
@@ -59,11 +60,12 @@ DIRECTIONS = ("bidirectional", "upload", "download")
 POLICIES = ("newer", "local", "remote", "both")
 
 # Notebook pages, in append order (Overview, Setup, Accounts, Folders,
-# Drive, Activity, Options)
+# Drive, Activity, Recovery, Options, Transfers)
 PAGE_DRIVE = 4
 PAGE_ACTIVITY = 5
-PAGE_OPTIONS = 6
-PAGE_TRANSFERS = 7
+PAGE_RECOVERY = 6
+PAGE_OPTIONS = 7
+PAGE_TRANSFERS = 8
 
 # Activity tab time-frame presets: combo index → seconds back from now.
 _TIMEFRAME_SECS = {1: 15 * 60, 2: 3600, 3: 24 * 3600, 4: 7 * 24 * 3600}
@@ -191,13 +193,13 @@ def startup_page(cfg, accounts):
     return 0
 
 
-def _apply_css(theme="system", accent="blue"):
+def _apply_css(theme="system", accent="blue", glass_intensity="soft"):
     """Push the configured theme + accent onto the GTK screen.
 
     All palettes and the CSS builder live in drivesync.themes; this shim
     keeps the historical call sites (run(), tests) stable.
     """
-    themes.apply(theme, accent)
+    themes.apply(theme, accent, glass_intensity)
 
 
 def _list_view(headers, types):
@@ -359,6 +361,7 @@ class DesktopApp:
         self._add_page(self._folders_tab(), "Folders")
         self._add_page(self._drive_tab(), "Drive")
         self._add_page(self._activity_tab(), "Activity")
+        self._add_page(self._recovery_tab(), "Recovery")
         self._add_page(self._options_tab(), "Options")
         self._add_page(self._transfers_tab(), "Transfers")
 
@@ -731,6 +734,372 @@ class DesktopApp:
     def _tray_quit(self):
         self._quit()
 
+    # ---- Recovery tab: holds, trash, versions, decision log -------------
+    def _recovery_tab(self):
+        """Everything the engine protected, with the actions to undo it.
+
+        Mirrors the dashboard's Recovery page: mass-deletion holds, the
+        local trash, kept previous versions and the Drive account trash.
+        The page refreshes whenever the tab is opened and on demand.
+        """
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                      border_width=6)
+        head = Gtk.Box(spacing=8)
+        head.pack_start(self._tr_label("Recovery", xalign=0,
+                                       halign=Gtk.Align.START),
+                        False, False, 0)
+        btn_refresh = self._tr_button("Refresh")
+        btn_refresh.connect("clicked", lambda _b: self._refresh_recovery())
+        head.pack_end(btn_refresh, False, False, 0)
+        box.pack_start(head, False, False, 0)
+        box.pack_start(self._tr_dim(
+            "Nothing here deletes user data: restores copy or move files "
+            "back, and a restore is itself undoable."), False, False, 0)
+
+        self.rec_summary = self._dim_label("")
+        box.pack_start(self.rec_summary, False, False, 0)
+
+        nb = Gtk.Notebook()
+        self._add_subpage(nb, self._recovery_held_page(), "Held deletions")
+        self._add_subpage(nb, self._recovery_trash_page(), "Local trash")
+        self._add_subpage(nb, self._recovery_versions_page(),
+                          "Previous versions")
+        self._add_subpage(nb, self._recovery_drive_page(), "Drive trash")
+        self._add_subpage(nb, self._recovery_history_page(),
+                          "Decision history")
+        box.pack_start(nb, True, True, 0)
+        return _card(box)
+
+    def _recovery_held_page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                       border_width=6)
+        page.pack_start(self._tr_dim(
+            "A sync pass that would delete more files than the safety "
+            "limit holds them instead. Allow applies them once; Keep "
+            "switches deletions off for that pair and leaves every file "
+            "on both sides."), False, False, 0)
+        self.held_store, self.held_view, scroll = _list_view(
+            ["Pair", "Deletions", "Limit", "Kinds"],
+            [str, str, str, str])
+        self._tr_columns(self.held_view, ["Pair", "Deletions", "Limit",
+                                          "Kinds"])
+        page.pack_start(scroll, True, True, 0)
+        self._held_rows = []
+        row = Gtk.Box(spacing=8)
+        btn_allow = self._tr_button("Allow this pass")
+        btn_allow.connect("clicked", self._on_recovery_allow)
+        btn_keep = self._tr_button("Keep the files")
+        btn_keep.connect("clicked", self._on_recovery_keep)
+        row.pack_start(btn_allow, False, False, 0)
+        row.pack_start(btn_keep, False, False, 0)
+        page.pack_start(row, False, False, 0)
+        return _scrollable(page)
+
+    def _recovery_trash_page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                       border_width=6)
+        page.pack_start(self._tr_dim(
+            "Files a sync pass removed locally are kept here first. "
+            "Restore puts one back at its original path (a free sibling "
+            "name is used when that path is occupied)."), False, False, 0)
+        self.trash_store, self.trash_view, scroll = _list_view(
+            ["Pair", "Pass", "Path", "Size", "Removed"],
+            [str, str, str, str, str])
+        self._tr_columns(self.trash_view,
+                         ["Pair", "Pass", "Path", "Size", "Removed"])
+        page.pack_start(scroll, True, True, 0)
+        self._trash_rows = []
+        btn = self._tr_button("Restore selected")
+        btn.connect("clicked", self._on_recovery_restore_trash)
+        page.pack_start(btn, False, False, 0)
+        return _scrollable(page)
+
+    def _recovery_versions_page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                       border_width=6)
+        page.pack_start(self._tr_dim(
+            "Before an overwrite, the previous bytes are kept under the "
+            "pair. Pick a pair, type a path relative to its local folder, "
+            "then list and restore a version."), False, False, 0)
+        row = Gtk.Box(spacing=8)
+        self.ver_pair = Gtk.ComboBoxText()
+        self.ver_pair.set_tooltip_text(i18n.t("Sync pair"))
+        self._reg(self.ver_pair, "set_tooltip_text", "Sync pair")
+        self.ver_path = Gtk.Entry()
+        self.ver_path.set_placeholder_text(i18n.t(
+            "Path relative to the local folder"))
+        self._reg(self.ver_path, "set_placeholder_text",
+                  "Path relative to the local folder")
+        btn_list = self._tr_button("List versions")
+        btn_list.connect("clicked", lambda _b: self._refresh_versions())
+        row.pack_start(self.ver_pair, False, False, 0)
+        row.pack_start(self.ver_path, True, True, 0)
+        row.pack_start(btn_list, False, False, 0)
+        page.pack_start(row, False, False, 0)
+        self.ver_store, self.ver_view, scroll = _list_view(
+            ["Version", "Size", "Kept"], [str, str, str])
+        self._tr_columns(self.ver_view, ["Version", "Size", "Kept"])
+        page.pack_start(scroll, True, True, 0)
+        self._ver_rows = []
+        btn = self._tr_button("Restore selected version")
+        btn.connect("clicked", self._on_recovery_restore_version)
+        page.pack_start(btn, False, False, 0)
+        return _scrollable(page)
+
+    def _recovery_drive_page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                       border_width=6)
+        page.pack_start(self._tr_dim(
+            "Drive's own trash is account-wide, not per pair. Loading it "
+            "makes API calls; restoring untrashes the file and the next "
+            "pass re-downloads it if it belongs to the selected pair."),
+            False, False, 0)
+        row = Gtk.Box(spacing=8)
+        self.dt_account = Gtk.ComboBoxText()
+        self.dt_account.set_tooltip_text(i18n.t("Account"))
+        self._reg(self.dt_account, "set_tooltip_text", "Account")
+        self.dt_pair = Gtk.ComboBoxText()
+        self.dt_pair.set_tooltip_text(i18n.t("Sync pair"))
+        self._reg(self.dt_pair, "set_tooltip_text", "Sync pair")
+        btn_load = self._tr_button("Load Drive trash")
+        btn_load.connect("clicked", self._on_load_drive_trash)
+        row.pack_start(self.dt_account, False, False, 0)
+        row.pack_start(self.dt_pair, False, False, 0)
+        row.pack_start(btn_load, False, False, 0)
+        page.pack_start(row, False, False, 0)
+        self.dt_store, self.dt_view, scroll = _list_view(
+            ["Name", "Size", "Trashed"], [str, str, str])
+        self._tr_columns(self.dt_view, ["Name", "Size", "Trashed"])
+        page.pack_start(scroll, True, True, 0)
+        self._dt_rows = []
+        btn = self._tr_button("Restore selected from Drive trash")
+        btn.connect("clicked", self._on_recovery_restore_drive)
+        page.pack_start(btn, False, False, 0)
+        return _scrollable(page)
+
+    def _recovery_history_page(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                       border_width=6)
+        page.pack_start(self._tr_dim(
+            "What protection fired and what you decided, newest first. "
+            "Activity keeps the full pass log; this is the recovery-only "
+            "audit trail."), False, False, 0)
+        self.hist_store, self.hist_view, scroll = _list_view(
+            ["When", "Action", "Pair", "Path", "Reason"],
+            [str, str, str, str, str])
+        self._tr_columns(self.hist_view,
+                         ["When", "Action", "Pair", "Path", "Reason"])
+        page.pack_start(scroll, True, True, 0)
+        return _scrollable(page)
+
+    def _selected_index(self, view):
+        model, it = view.get_selection().get_selected()
+        if it is None:
+            return None
+        return model.get_path(it)[0]
+
+    def _refresh_recovery(self):
+        """Repaint every Recovery sub-page from disk + the database."""
+        try:
+            pending = recovery.all_pending_deletions(self.store)
+            trash = recovery.list_local_trash(self.store, limit=500)
+        except Exception as exc:            # a broken entry must not wedge UI
+            self.rec_summary.set_text(f"{exc.__class__.__name__}: {exc}")
+            pending, trash = [], []
+        self.rec_summary.set_text(i18n.T(
+            "{held} held deletion(s) · {trash} file(s) in the local trash",
+            held=sum(int(h.get("count") or 0) for h in pending),
+            trash=len(trash)))
+
+        self._held_rows = pending
+        self.held_store.clear()
+        for h in pending:
+            kinds = ", ".join(f"{k}: {v}" for k, v in
+                              sorted((h.get("kinds") or {}).items()))
+            self.held_store.append([h.get("pair_name", "?"),
+                                    str(h.get("count", 0)),
+                                    str(h.get("limit", 0)), kinds])
+
+        self._trash_rows = trash
+        self.trash_store.clear()
+        for t in trash:
+            self.trash_store.append([
+                t["pair_name"], t["stamp"], t["rel"],
+                _drive_bytes(t["size"]),
+                datetime.fromtimestamp(t["mtime"]).strftime(
+                    "%Y-%m-%d %H:%M")])
+
+        self._refresh_recovery_combos()
+        self._refresh_versions(clear_only=True)
+
+        self.hist_store.clear()
+        for r in self.store.recent_recovery(limit=200):
+            self.hist_store.append([
+                to_local(r["ts"]), r["action"], str(r["pair_id"] or ""),
+                r["rel_path"] or "", r["reason"] or ""])
+
+    def _refresh_recovery_combos(self):
+        pairs = self.store.pairs()
+        for combo in (getattr(self, "ver_pair", None),
+                      getattr(self, "dt_pair", None)):
+            if combo is None:
+                continue
+            active = combo.get_active()
+            combo.remove_all()
+            for p in pairs:
+                name = p["remote_path"] or p["local_path"]
+                combo.append_text(f"#{p['id']}  {name}")
+            if pairs:
+                combo.set_active(min(active if active >= 0 else 0,
+                                     len(pairs) - 1))
+        if getattr(self, "dt_account", None) is not None:
+            accounts = self.store.accounts()
+            active = self.dt_account.get_active()
+            self.dt_account.remove_all()
+            for a in accounts:
+                self.dt_account.append_text(f"#{a['id']}  {a['email']}")
+            if accounts:
+                self.dt_account.set_active(
+                    min(active if active >= 0 else 0, len(accounts) - 1))
+
+    def _pair_at(self, combo):
+        pairs = self.store.pairs()
+        idx = combo.get_active() if combo is not None else -1
+        if idx < 0 or idx >= len(pairs):
+            return None
+        return pairs[idx]
+
+    def _refresh_versions(self, clear_only=False):
+        self.ver_store.clear()
+        self._ver_rows = []
+        if clear_only:
+            return
+        pair = self._pair_at(getattr(self, "ver_pair", None))
+        rel = self.ver_path.get_text().strip()
+        if pair is None or not rel:
+            self._info(i18n.t("Pick a pair and type a file path first."))
+            return
+        try:
+            versions = recovery.list_versions(pair["id"], rel)
+        except ValueError as exc:
+            self._error(str(exc))
+            return
+        self._ver_rows = versions
+        for v in versions:
+            self.ver_store.append([
+                v["stamp"], _drive_bytes(v["size"]),
+                datetime.fromtimestamp(v["mtime"]).strftime(
+                    "%Y-%m-%d %H:%M")])
+        if not versions:
+            self._info(i18n.t("No kept versions for that path."))
+
+    def _on_recovery_allow(self, _btn):
+        idx = self._selected_index(self.held_view)
+        if idx is None or idx >= len(self._held_rows):
+            self._info(i18n.t("Select a held deletion first."))
+            return
+        pair_id = self._held_rows[idx]["pair_id"]
+        recovery.allow_pending_deletions(self.store, pair_id)
+        self.worker.sync_now(pair_id)
+        self._refresh_recovery()
+
+    def _on_recovery_keep(self, _btn):
+        idx = self._selected_index(self.held_view)
+        if idx is None or idx >= len(self._held_rows):
+            self._info(i18n.t("Select a held deletion first."))
+            return
+        pair_id = self._held_rows[idx]["pair_id"]
+        recovery.keep_pending_files(self.store, pair_id)
+        self.worker.sync_now(pair_id)
+        self._refresh_recovery()
+
+    def _on_recovery_restore_trash(self, _btn):
+        idx = self._selected_index(self.trash_view)
+        if idx is None or idx >= len(self._trash_rows):
+            self._info(i18n.t("Select a file in the local trash first."))
+            return
+        t = self._trash_rows[idx]
+        try:
+            result = recovery.restore_from_trash(
+                self.store, t["pair_id"], t["stamp"], t["rel"])
+        except ValueError as exc:
+            self._error(str(exc))
+            return
+        self.worker.sync_now(t["pair_id"])
+        self._info(i18n.T(
+            "Restored {path}{renamed}.", path=result["rel"],
+            renamed=(" (renamed: the original path was occupied)"
+                     if result["renamed"] else "")))
+        self._refresh_recovery()
+
+    def _on_recovery_restore_version(self, _btn):
+        idx = self._selected_index(self.ver_view)
+        pair = self._pair_at(getattr(self, "ver_pair", None))
+        rel = self.ver_path.get_text().strip()
+        if (idx is None or idx >= len(self._ver_rows) or pair is None
+                or not rel):
+            self._info(i18n.t("List and select a version first."))
+            return
+        try:
+            recovery.restore_version(
+                self.store, pair["id"], rel, self._ver_rows[idx]["stamp"])
+        except ValueError as exc:
+            self._error(str(exc))
+            return
+        self.worker.sync_now(pair["id"])
+        self._info(i18n.t("Version restored; the next pass pushes it."))
+        self._refresh_versions()
+
+    def _on_load_drive_trash(self, _btn):
+        accounts = self.store.accounts()
+        aidx = self.dt_account.get_active()
+        if aidx < 0 or aidx >= len(accounts):
+            self._info(i18n.t("No account yet — authorize one on the "
+                              "Accounts tab first."))
+            return
+        acc_id = accounts[aidx]["id"]
+
+        def work():
+            drive = self._drive_for(acc_id)
+            return recovery.list_drive_trash({"id": 0}, drive, limit=100)
+
+        def done(items):
+            self._dt_rows = items
+            self.dt_store.clear()
+            for it in items:
+                self.dt_store.append([
+                    it.get("name") or it.get("id", "?"),
+                    _drive_bytes(it.get("size") or 0),
+                    (f"{it['trashed_ago_days']} d"
+                     if it.get("trashed_ago_days") is not None
+                     else it.get("trashedTime") or "")])
+            if not items:
+                self._info(i18n.t("The Drive trash is empty."))
+        self._bg(work, done)
+
+    def _on_recovery_restore_drive(self, _btn):
+        idx = self._selected_index(self.dt_view)
+        pair = self._pair_at(getattr(self, "dt_pair", None))
+        accounts = self.store.accounts()
+        aidx = self.dt_account.get_active()
+        if (idx is None or idx >= len(self._dt_rows) or pair is None
+                or aidx < 0 or aidx >= len(accounts)):
+            self._info(i18n.t("Load the Drive trash and select a file first."))
+            return
+        item = self._dt_rows[idx]
+        acc_id = accounts[aidx]["id"]
+
+        def work():
+            return recovery.restore_drive_trash(
+                self.store, pair, self._drive_for(acc_id),
+                item.get("id", ""))
+
+        def done(_res):
+            self.worker.sync_now(pair["id"])
+            self._info(i18n.t("Restored from Drive trash."))
+            self._on_load_drive_trash(None)
+        self._bg(work, done)
+
     # ---- Options tab (short sub-tabs: appearance, sync, network, about)
     def _options_tab(self):
         """Settings, split into short sub-tabs so nothing sits off-screen."""
@@ -741,6 +1110,7 @@ class DesktopApp:
         self._add_subpage(nb, self._options_about_page(), "About")
         self._sync_theme_buttons()
         self._sync_accent_selection()
+        self._sync_glass_buttons()
         return _card(nb)
 
     def _add_subpage(self, nb, widget, key):
@@ -763,7 +1133,14 @@ class DesktopApp:
                 ("Base theme", themes.BASE_THEMES),
                 ("Style variants", themes.STYLE_THEMES)):
             box.pack_start(self._tr_dim(group_title), False, False, 0)
-            row_theme = Gtk.Box(spacing=6)
+            # FlowBox so the growing style list wraps instead of widening
+            # the window; the buttons keep their toggle behaviour.
+            flow = Gtk.FlowBox()
+            flow.set_selection_mode(Gtk.SelectionMode.NONE)
+            flow.set_max_children_per_line(4)
+            flow.set_row_spacing(6)
+            flow.set_column_spacing(6)
+            flow.set_homogeneous(False)
             for key in keys:
                 # "glass-light" -> "Theme: glass light" (the i18n key)
                 label_key = f"Theme: {key.replace('-', ' ')}"
@@ -774,8 +1151,8 @@ class DesktopApp:
                 self._reg(b, "set_tooltip_text", tip_key)
                 b.connect("toggled", self._on_theme_button, key)
                 self.btn_theme[key] = b
-                row_theme.pack_start(b, False, False, 0)
-            box.pack_start(row_theme, False, False, 0)
+                flow.add(b)
+            box.pack_start(flow, False, False, 0)
 
         box.pack_start(self._tr_label("Button & highlight color", xalign=0,
                                       halign=Gtk.Align.START),
@@ -794,7 +1171,49 @@ class DesktopApp:
             b.connect("clicked", self._on_accent_button, name)
             self.swatches[name] = b
             row_accent.pack_start(b, False, False, 0)
+
+        # "system" follows the desktop accent; the colour button accepts any
+        # hex and the shades are derived in themes.py.
+        self.btn_accent_system = Gtk.Button()
+        ctx = self.btn_accent_system.get_style_context()
+        ctx.add_class("swatch")
+        ctx.add_class("swatch-system")
+        self.btn_accent_system.set_size_request(34, 30)
+        self.btn_accent_system.set_tooltip_text(
+            i18n.t("tooltip accent system"))
+        self._reg(self.btn_accent_system, "set_tooltip_text",
+                  "tooltip accent system")
+        self._reg_accessible(self.btn_accent_system, "Match desktop accent")
+        self.btn_accent_system.connect(
+            "clicked", self._on_accent_button, "system")
+        row_accent.pack_start(self.btn_accent_system, False, False, 0)
+
+        self.btn_custom_accent = Gtk.ColorButton()
+        self.btn_custom_accent.set_use_alpha(False)
+        self.btn_custom_accent.set_tooltip_text(
+            i18n.t("tooltip accent custom"))
+        self._reg(self.btn_custom_accent, "set_tooltip_text",
+                  "tooltip accent custom")
+        self.btn_custom_accent.connect("color-set", self._on_custom_accent)
+        row_accent.pack_start(self.btn_custom_accent, False, False, 0)
         box.pack_start(row_accent, False, False, 0)
+
+        # glass depth: only meaningful for the glass/aurora styles, but the
+        # setting persists so switching to one of them keeps the choice.
+        box.pack_start(self._tr_label("Glass intensity", xalign=0,
+                                      halign=Gtk.Align.START),
+                       False, False, 0)
+        row_glass = Gtk.Box(spacing=6)
+        self.btn_glass = {}
+        for key in ("off", "soft", "strong"):
+            b = Gtk.ToggleButton(label=i18n.t(key.capitalize()))
+            b.set_tooltip_text(i18n.t("tooltip glass intensity"))
+            self._reg(b, "set_label", key.capitalize())
+            self._reg(b, "set_tooltip_text", "tooltip glass intensity")
+            b.connect("toggled", self._on_glass_button, key)
+            self.btn_glass[key] = b
+            row_glass.pack_start(b, False, False, 0)
+        box.pack_start(row_glass, False, False, 0)
 
         # --- language ---------------------------------------------------
         box.pack_start(self._tr_label("Language / Idioma", xalign=0,
@@ -1013,6 +1432,33 @@ class DesktopApp:
             "Convert Google Docs/Sheets/Slides to Office files")
         box.pack_start(self.chk_convert, False, False, 0)
 
+        box.pack_start(self._tr_label("Sync hooks", xalign=0,
+                                      halign=Gtk.Align.START), False, False, 0)
+        box.pack_start(self._tr_dim(
+            "Optional shell commands run once per pass. They run with your "
+            "user's permissions, so treat them like a crontab entry."),
+            False, False, 0)
+        hook_grid = Gtk.Grid(column_spacing=12, row_spacing=6)
+        self.ent_pre_hook = Gtk.Entry()
+        self.ent_post_hook = Gtk.Entry()
+        self.sp_hook_timeout = Gtk.SpinButton.new_with_range(1, 3600, 5)
+        self.ent_pre_hook.set_text(str(self.cfg.get("pre_sync_hook") or ""))
+        self.ent_post_hook.set_text(str(self.cfg.get("post_sync_hook") or ""))
+        self.sp_hook_timeout.set_value(
+            max(1, _cfg_int(self.cfg, "hook_timeout", 60)))
+        for ent in (self.ent_pre_hook, self.ent_post_hook):
+            ent.connect("focus-out-event", self._on_hook_changed)
+        self.sp_hook_timeout.connect("value-changed", self._on_hook_changed)
+        for i, (label_key, widget) in enumerate((
+                ("Pre-sync command", self.ent_pre_hook),
+                ("Post-sync command", self.ent_post_hook),
+                ("Hook timeout (seconds)", self.sp_hook_timeout))):
+            hook_grid.attach(self._tr_label(label_key, xalign=0),
+                             0, i, 1, 1)
+            hook_grid.attach(widget, 1, i, 1, 1)
+            self._reg_accessible(widget, label_key)
+        box.pack_start(hook_grid, False, False, 0)
+
         box.pack_start(self._tr_label(
             "Ignore patterns (one per line, glob style)", xalign=0,
             halign=Gtk.Align.START), False, False, 0)
@@ -1076,6 +1522,58 @@ class DesktopApp:
         self._reg_accessible(self.chk_metered,
                              "Respect metered connections")
         box.pack_start(net, False, False, 0)
+
+        # --- battery + idle ------------------------------------------------
+        box.pack_start(self._tr_label("Power", xalign=0,
+                                      halign=Gtk.Align.START), False, False, 0)
+        box.pack_start(self._tr_dim(
+            "On battery, automatic passes can wait or run slower. "
+            "Idle-only waits until the desktop has had no input for a "
+            "while. Manual syncs always run."), False, False, 0)
+        power = Gtk.Grid(column_spacing=12, row_spacing=6)
+        self.chk_battery = Gtk.CheckButton(
+            label=i18n.t("Respect battery power"))
+        self.chk_battery.set_active(
+            bool(self.cfg.get("respect_battery", True)))
+        self.chk_battery.connect("toggled", self._on_schedule_changed)
+        self.cmb_battery = Gtk.ComboBoxText()
+        self.cmb_battery.append_text(i18n.t("Pause automatic sync"))
+        self.cmb_battery.append_text(i18n.t("Throttle to the cap below"))
+        self.cmb_battery.set_active(
+            1 if self.cfg.get("battery_action", "throttle") == "throttle"
+            else 0)
+        self.cmb_battery.connect("changed", self._on_schedule_changed)
+        self.sp_battery_bw = Gtk.SpinButton.new_with_range(0, 1048576, 8)
+        self.sp_battery_bw.set_value(max(0, _cfg_int(
+            self.cfg, "battery_bandwidth_kb", 512)))
+        self.sp_battery_bw.connect("value-changed",
+                                   self._on_schedule_changed)
+        self.chk_idle = Gtk.CheckButton(
+            label=i18n.t("Sync only while the desktop is idle"))
+        self.chk_idle.set_active(bool(self.cfg.get("idle_only", False)))
+        self.chk_idle.connect("toggled", self._on_schedule_changed)
+        self.sp_idle_seconds = Gtk.SpinButton.new_with_range(5, 86400, 30)
+        self.sp_idle_seconds.set_value(
+            max(5, _cfg_int(self.cfg, "idle_seconds", 120)))
+        self.sp_idle_seconds.connect("value-changed",
+                                     self._on_schedule_changed)
+        for i, (label_key, wgt) in enumerate((
+                ("", self.chk_battery),
+                ("On battery power", self.cmb_battery),
+                ("Battery throttle cap (KB/s; 0 = no cap)",
+                 self.sp_battery_bw),
+                ("", self.chk_idle),
+                ("Idle for at least (seconds)", self.sp_idle_seconds))):
+            if label_key:
+                power.attach(self._tr_label(label_key, xalign=0), 0, i, 1, 1)
+                power.attach(wgt, 1, i, 1, 1)
+                self._reg_accessible(wgt, label_key)
+            else:
+                power.attach(wgt, 1, i, 1, 1)
+        self._reg_accessible(self.chk_battery, "Respect battery power")
+        self._reg_accessible(self.chk_idle,
+                             "Sync only while the desktop is idle")
+        box.pack_start(power, False, False, 0)
 
         # --- daily digest (Phase 4.4) -------------------------------------
         box.pack_start(self._tr_label("Daily digest", xalign=0,
@@ -1158,6 +1656,45 @@ class DesktopApp:
         finally:
             self._theme_guard = False
 
+    def _sync_glass_buttons(self):
+        """Reflect the configured glass intensity without re-triggering."""
+        self._glass_guard = True
+        try:
+            current = self.cfg.get("glass_intensity", "soft")
+            if current not in ("off", "soft", "strong"):
+                current = "soft"
+            for key, b in self.btn_glass.items():
+                b.set_active(key == current)
+        finally:
+            self._glass_guard = False
+
+    def _on_glass_button(self, btn, key):
+        if getattr(self, "_glass_guard", False) or not btn.get_active():
+            self._sync_glass_buttons()
+            return
+        try:
+            self.cfg = update_config(glass_intensity=key)
+        except ValueError as exc:
+            self._error(str(exc))
+            self._sync_glass_buttons()
+            return
+        themes.apply(self.cfg.get("theme", "system"),
+                     self.cfg.get("accent", "blue"), key)
+        self._sync_glass_buttons()
+
+    def _accent_rgba(self):
+        """The configured accent as a Gdk.RGBA for the colour button."""
+        value = self.cfg.get("accent", "blue")
+        if value == "system":
+            value = themes.system_accent()
+        if value in themes.ACCENTS:
+            value = themes.ACCENTS[value]["strong"]
+        if not (value and value.startswith("#")
+                and themes.valid_accent(value)):
+            value = themes.ACCENTS["blue"]["strong"]
+        r, g, b = themes._rgb(value)
+        return Gdk.RGBA(r / 255, g / 255, b / 255, 1)
+
     def _sync_accent_selection(self):
         """Ring the swatch matching the configured accent color."""
         current = self.cfg.get("accent", "blue")
@@ -1167,6 +1704,29 @@ class DesktopApp:
                 ctx.add_class("selected")
             else:
                 ctx.remove_class("selected")
+        if getattr(self, "btn_accent_system", None) is not None:
+            ctx = self.btn_accent_system.get_style_context()
+            if current == "system":
+                ctx.add_class("selected")
+            else:
+                ctx.remove_class("selected")
+        if getattr(self, "btn_custom_accent", None) is not None:
+            self.btn_custom_accent.set_rgba(self._accent_rgba())
+
+    def _on_custom_accent(self, btn):
+        rgba = btn.get_rgba()
+        color = "#%02X%02X%02X" % (round(rgba.red * 255),
+                                   round(rgba.green * 255),
+                                   round(rgba.blue * 255))
+        try:
+            self.cfg = update_config(accent=color)
+        except ValueError as exc:
+            self._error(str(exc))
+            self._sync_accent_selection()
+            return
+        themes.apply(self.cfg.get("theme", "system"), color,
+                     self.cfg.get("glass_intensity", "soft"))
+        self._sync_accent_selection()
 
     def _on_theme_button(self, btn, key):
         if self._theme_guard or not btn.get_active():
@@ -1179,7 +1739,8 @@ class DesktopApp:
             self._error(str(exc))
             self._sync_theme_buttons()
             return
-        themes.apply(key, self.cfg.get("accent", "blue"))
+        themes.apply(key, self.cfg.get("accent", "blue"),
+                     self.cfg.get("glass_intensity", "soft"))
         self._sync_theme_buttons()
 
     def _on_accent_button(self, _btn, name):
@@ -1188,7 +1749,8 @@ class DesktopApp:
         except ValueError as exc:
             self._error(str(exc))
             return
-        themes.apply(self.cfg.get("theme", "system"), name)
+        themes.apply(self.cfg.get("theme", "system"), name,
+                     self.cfg.get("glass_intensity", "soft"))
         self._sync_accent_selection()
 
     def _sync_lang_button(self):
@@ -1274,7 +1836,24 @@ class DesktopApp:
             "throttle" if self.cmb_metered.get_active() == 1 else "pause")
         changes["metered_bandwidth_kb"] = \
             int(self.sp_metered_bw.get_value())
+        changes["respect_battery"] = bool(self.chk_battery.get_active())
+        changes["battery_action"] = (
+            "throttle" if self.cmb_battery.get_active() == 1 else "pause")
+        changes["battery_bandwidth_kb"] = \
+            int(self.sp_battery_bw.get_value())
+        changes["idle_only"] = bool(self.chk_idle.get_active())
+        changes["idle_seconds"] = int(self.sp_idle_seconds.get_value())
         self.cfg = update_config(**changes)
+
+    def _on_hook_changed(self, _w, *_a):
+        """Persist the optional pre/post sync commands."""
+        try:
+            self.cfg = update_config(
+                pre_sync_hook=self.ent_pre_hook.get_text().strip(),
+                post_sync_hook=self.ent_post_hook.get_text().strip(),
+                hook_timeout=int(self.sp_hook_timeout.get_value()))
+        except ValueError as exc:
+            self._error(str(exc))
 
     def _on_digest_changed(self, _w):
         """Persist the Options > Daily digest section (Phase 4.4).
@@ -2984,6 +3563,8 @@ class DesktopApp:
         if page_num == PAGE_DRIVE and not self._drive_state["loaded"]:
             self._drive_state["loaded"] = True
             self._drive_load()
+        if page_num == PAGE_RECOVERY:
+            self._refresh_recovery()
         try:
             self.cfg = update_config(last_tab=page_num)
         except Exception:
@@ -4046,7 +4627,8 @@ def run(add_pair_path=None):
         return
     cfg = load_config()
     i18n.set_language(cfg.get("language", "en"))
-    _apply_css(cfg.get("theme", "system"), cfg.get("accent", "blue"))
+    _apply_css(cfg.get("theme", "system"), cfg.get("accent", "blue"),
+               cfg.get("glass_intensity", "soft"))
     if lock is None:
         # Another GUI instance owns the lock. If it is resident in the tray,
         # show its window (and, for the Dolphin action, open the add-pair

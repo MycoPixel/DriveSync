@@ -113,8 +113,8 @@ From a package (recommended — no terminal needed beyond the install command,
 and the software center can do even that):
 
 ```bash
-sudo apt install ./drivesync_0.8.0-1_all.deb      # Debian/Ubuntu/Mint
-sudo dnf install ./drivesync-0.8.0-1.noarch.rpm   # Fedora/RHEL/openSUSE
+sudo apt install ./drivesync_0.9.0-1_all.deb      # Debian/Ubuntu/Mint
+sudo dnf install ./drivesync-0.9.0-1.noarch.rpm   # Fedora/RHEL/openSUSE
 ```
 
 Packages install the app user-locally (`~/.local/share/drivesync`, venv
@@ -296,8 +296,9 @@ The **Options** tab holds the personal settings:
 
 | Option | Choices | Notes |
 | --- | --- | --- |
-| Theme | Light, Dark, System; style variants Liquid glass light/dark, Graphite light/dark | Base themes and decorative styles are separate; System follows the desktop's dark preference (GNOME color-scheme, with GTK_THEME fallback); applied and persisted instantly |
-| Accent | blue, teal, green, purple, pink, orange, red | Tints action buttons, focused entry borders, the active tab and list selection |
+| Theme | 16 palettes: System, Light, Dark; Liquid glass light/dark, Aurora light/dark, Graphite light/dark, Nord light/dark, Catppuccin Latte/Mocha, AMOLED, High contrast, Paper | Base themes and decorative styles are separate; System follows the desktop's dark preference (GNOME color-scheme, with GTK_THEME fallback); applied and persisted instantly |
+| Glass intensity | Off, Soft, Strong | Controls blur/sheen on the glass and aurora styles; the desktop app approximates blur with deeper rims and shadows |
+| Accent | blue, teal, green, purple, pink, orange, red, **Match desktop**, or any custom color | Tints action buttons, focused entry borders, the active tab and list selection. Match desktop reads GNOME 47's `accent-color` or KDE's selection color; a custom color derives matching light/dark shades automatically |
 | Language | English ⇄ Español | One button, live relabeling — dialogs translate as they open; the tray menu is rebuilt |
 | Start at login | on/off | XDG autostart entry in `~/.config/autostart/drivesync.desktop` |
 | Stay in the system tray | on/off | Closing the window keeps the app running behind the tray icon (off = closing exits). Launching DriveSync again — including clicking a pinned KDE launcher — brings the hidden window back |
@@ -314,22 +315,76 @@ not watch folders.)
 
 The app version lives on the Options tab's **About** card, not in the
 window title. Themes and accents are plain config keys (`theme`,
-`accent`, `language`, `start_at_login` in `config.json`), so `drivesync
-config set` works too — e.g. `drivesync config set theme=glass-dark`.
+`accent`, `glass_intensity`, `language`, `start_at_login` in
+`config.json`), so `drivesync config set` works too — e.g. `drivesync
+config set theme=nord-dark`, `drivesync config set accent=#7c3aed`, or
+`drivesync config set accent=system`.
 The old `glass` / `graphite` names still load and map to their dark variants.
 
 Open <http://127.0.0.1:5678> — status, pairs, activity and settings. The
 dashboard matches the desktop app now: an **Appearance & language** card
-picks the same base themes and style variants (Light, Dark, System, Liquid
-glass light/dark, Graphite light/dark)
-and the same seven accent colors, and a 🌐 button switches the interface
-to Spanish. Preferences are stored per browser (localStorage), so the
-desktop app and the dashboard can look different if you like. Each pair
+picks the same 16 themes, the same accent presets plus **Match desktop**
+and a custom color picker, and a glass-intensity control for the glass and
+aurora styles; a 🌐 button switches the interface to Spanish. Preferences
+are stored per browser (localStorage), so the desktop app and the dashboard
+can look different if you like. Each pair
 row has a **Preview** button — a dry-run listing exactly what the next
 sync would change (uploads, downloads, deletions, renames, in pass order,
 nothing applied) — and an **Until tomorrow** button that parks that pair
 until tomorrow 09:00; the pause auto-expires with a logged event, and
 clicking again cancels it.
+
+### Recovery, conflict review and quick actions
+
+The desktop app now has a **Recovery** tab with five sub-pages, matching the
+dashboard: mass-deletion holds (**Allow this pass** or **Keep the files**),
+the local trash (restore one file), kept previous versions (pick a pair and
+path, list, restore), the account-wide Drive trash (load and untrash), and
+the recovery decision log. Restoring a version first keeps the current bytes,
+so a restore is itself undoable.
+
+Conflict copies can be inspected before choosing a side: **Compare…** opens a
+side-by-side text viewer and a merge editor. **Save merged result** writes the
+hand-merged text to the original, uploads it, and removes the copy; binary
+files fall back to **Use the copy** / **Use the original**.
+
+Press **Ctrl/⌘ K** (or the ⌘K button) anywhere in the dashboard to open the
+command palette: type a section, a pair or an action (Preview, Conflicts,
+Edit pair, Sync now, Switch language). The tray menu also has a **Recovery**
+entry, and `/#recovery`, `/#pairs`, … are deep links into the dashboard.
+
+The dashboard is installable as a PWA (`manifest.webmanifest` plus a service
+worker that caches only the shell; API responses are always live). It still
+runs normally in a tab.
+
+`drivesync integrations install` adds a **Sync with DriveSync** entry to
+Nautilus/GNOME Files and Dolphin; it syncs the pair containing the selected
+folder (or the folder holding the selected file). `status` and `remove` are
+there too, and installing touches only those two files.
+
+### Hooks, battery and idle-aware sync
+
+Two optional config keys run shell commands once per pass. They run with your
+user's permissions, so treat them like a crontab entry:
+
+```bash
+drivesync config set pre_sync_hook='rsync -a ~/notes /backup/'
+drivesync config set post_sync_hook='notify-send "DriveSync finished"'
+drivesync config set hook_timeout=60
+```
+
+Hook output and failures land in the activity log; a failing hook never
+aborts the pass. Both UIs expose the same fields under Settings / Options →
+Sync.
+
+Automatic passes can also respect power state. `respect_battery=true` with
+`battery_action=throttle` (the default) caps transfers at
+`battery_bandwidth_kb` while unplugged; `battery_action=pause` defers
+automatic passes instead. `idle_only=true` waits until the desktop has had no
+input for `idle_seconds` (default 120). Detection is best-effort: unknown
+platforms fail open, and manual syncs always run. The preview now also
+compares the upload payload with the account's remaining Drive quota and
+shows a shortfall before anything is transferred.
 
 ### CLI reference
 
@@ -345,6 +400,8 @@ drivesync sync [--pair N|--path DIR] [--full]
 drivesync status                      accounts, pairs, recent activity
 drivesync conflicts list|resolve      review/resolve .conflict-… copies
                                       (resolve <path> --keep copy|original|both)
+drivesync integrations [action]       install/remove Nautilus + Dolphin
+                                      “Sync with DriveSync” context actions
 drivesync config get|set              interval, conflict policy, ignores
 drivesync config export|import FILE   move settings + pairs between machines
                                       (--dry-run shows the import first)

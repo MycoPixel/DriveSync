@@ -12,7 +12,7 @@ try:
 except ImportError:  # pragma: no cover
     fcntl = None
 
-from . import engine, netstate
+from . import engine, hooks, netstate, powerstate
 from .auth import access_token_persisting, token_from_json
 from .config import app_dir
 from .drive import Drive
@@ -106,6 +106,9 @@ class Worker:
         # open — sync runs; the UI mirrors the last detection result
         self.status["network"] = {"metered": None, "source": "",
                                   "checked_at": 0.0}
+        # battery/idle awareness: unknown detection fails open too
+        self.status["power"] = {"on_battery": None, "source": "",
+                                "idle_seconds": None, "checked_at": 0.0}
         # notifications digest (Phase 4.4): last sent message + schedule
         self.status["digest"] = {"last_sent_at": None, "last_message": None,
                                  "skipped": None, "error": None}
@@ -115,6 +118,7 @@ class Worker:
         # before the switch can never upload or delete on Drive.
         self.status["drive_scope"] = self._drive_scope(config)
         self._metered_pause_logged = False
+        self._battery_pause_logged = False
         self._last_prune = None
         self._readonly_warned = set()
         self._update_limiter()
@@ -218,10 +222,72 @@ class Worker:
         hotspot must never lift a cap the user set for it).
         """
         kb = self._base_effective_kb(pair)
-        cap = self._metered_throttle_kb()
-        if cap is None:
-            return kb
-        return cap if kb == 0 else min(kb, cap)
+        for cap in (self._metered_throttle_kb(),
+                    self._battery_throttle_kb()):
+            if cap is not None:
+                kb = cap if kb == 0 else min(kb, cap)
+        return kb
+
+    def _battery_throttle_kb(self):
+        """The battery cap while throttling applies, or None."""
+        if not self.config.get("respect_battery", True):
+            return None
+        if self.config.get("battery_action", "throttle") != "throttle":
+            return None
+        on_battery, _src, _idle = self._battery_state()
+        if not on_battery:
+            return None
+        cap = int(self.config.get("battery_bandwidth_kb", 0) or 0)
+        return cap or None
+
+    def _battery_state(self):
+        """(on_battery, source, idle_seconds) with the status mirror."""
+        try:
+            on_battery, source = powerstate.on_battery()
+        except Exception:
+            on_battery, source = None, "error"
+        try:
+            idle = powerstate.idle_seconds()
+        except Exception:
+            idle = None
+        self.status["power"] = {
+            "on_battery": on_battery,
+            "source": source,
+            "idle_seconds": idle,
+            "checked_at": time.time(),
+        }
+        return on_battery, source, idle
+
+    def _battery_blocks_auto(self):
+        """True when AUTOMATIC passes should defer because we are on battery."""
+        if not self.config.get("respect_battery", True):
+            return False
+        on_battery, source, _idle = self._battery_state()
+        if not on_battery:
+            if self._battery_pause_logged:
+                self._battery_pause_logged = False
+                self.store.log(None, "battery-resume", "",
+                               "on mains power — automatic sync resumes")
+            return False
+        if self.config.get("battery_action", "throttle") != "pause":
+            return False
+        if not self._battery_pause_logged:
+            self._battery_pause_logged = True
+            self.store.log(None, "battery-pause", "",
+                           f"running on battery ({source or 'detected'}) — "
+                           "automatic sync is paused; manual syncs still run",
+                           level="info")
+        return True
+
+    def _idle_blocks_auto(self):
+        """True when the user asked for idle-only automatic passes."""
+        if not self.config.get("idle_only", False):
+            return False
+        _battery, _source, idle = self._battery_state()
+        if idle is None:               # unknown platform: fail open
+            return False
+        need = int(self.config.get("idle_seconds", 120) or 120)
+        return idle < need
 
     def _metered_throttle_kb(self):
         """The configured metered cap while throttling applies, or None."""
@@ -540,6 +606,7 @@ class Worker:
         overall_ok = True
         self._touch_heartbeat()
         try:
+            self._run_hook("pre-sync", self.config.get("pre_sync_hook"))
             pairs = self.store.pairs(enabled_only=True)
             if pair_id:
                 wanted = {pair_id} if isinstance(pair_id, int) else set(pair_id)
@@ -630,12 +697,51 @@ class Worker:
             total.errors += 1
             overall_ok = False
         finally:
-            self._release_sync_lock()
-            with self._lock:
-                self.status["running"] = False
+            try:
+                self._run_hook("post-sync", self.config.get("post_sync_hook"))
+            finally:
+                self._release_sync_lock()
+                with self._lock:
+                    self.status["running"] = False
         if overall_ok:
             self._maybe_backup_db()
         return total, overall_ok
+
+    def _run_hook(self, name, command):
+        """Run an optional pre/post hook; a failure is logged, not fatal."""
+        if not (command or "").strip():
+            return None
+        try:
+            result = hooks.run(command,
+                               timeout=int(self.config.get("hook_timeout",
+                                                           60)),
+                               name=name)
+        except Exception as exc:      # hooks.run already guards; belt+braces
+            self.store.log(None, "hook", "", f"{name} hook failed: {exc}",
+                           level="error")
+            return None
+        if not result.get("ran"):
+            return result
+        output = (result.get("stdout") or "").strip()
+        error = (result.get("stderr") or "").strip()
+        if result.get("timed_out"):
+            message = f"{name} hook timed out"
+            level = "error"
+        elif result.get("ok"):
+            message = f"{name} hook finished"
+            level = "info"
+        else:
+            message = (f"{name} hook exited with "
+                       f"{result.get('returncode')}")
+            level = "error"
+        if error:
+            message += f": {error[-500:]}"
+        elif output:
+            message += f": {output[-500:]}"
+        self.store.log(None, "hook", "", message, level=level)
+        if level == "error":
+            self.status["last_error"] = message
+        return result
 
     def _drop_paused_pairs(self, pairs):
         """Apply the per-pair 'pause until' schedule.
@@ -828,6 +934,14 @@ class Worker:
                 # metered (pause): defer this automatic pass; the next
                 # interval tick re-checks, and explicit sync_now requests
                 # (ids) are never blocked — deliberate user intent
+                self.status["next_run"] = time.time() + self.interval
+                continue
+            if not ids and self._battery_blocks_auto():
+                self.status["next_run"] = time.time() + self.interval
+                continue
+            if (not ids and self._idle_blocks_auto()
+                    and not self._paused.is_set()):
+                # idle-only: the user is active; re-check on the next tick
                 self.status["next_run"] = time.time() + self.interval
                 continue
             self.status["next_run"] = None      # a pass is starting now

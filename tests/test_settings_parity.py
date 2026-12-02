@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1] / "drivesync"
 # tray and autostart are desktop-only and live in other handlers.
 GUI_HANDLERS = {"_on_schedule_changed", "_on_digest_changed",
                 "_on_transfer_option", "_on_advanced_changed",
-                "_on_apply_interval"}
+                "_on_hook_changed", "_on_apply_interval"}
 
 
 def _web_keys():

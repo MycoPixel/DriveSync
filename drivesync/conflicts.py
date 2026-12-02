@@ -25,6 +25,7 @@ CONFLICT_RE = re.compile(
     r"^(?P<stem>[^.]*)\.conflict-(?P<tag>\d{8}-\d{6})(?P<ext>\..+)?$")
 
 CHOICES = ("keep_copy", "keep_original", "keep_both")
+PREVIEW_LIMIT = 256 * 1024        # bytes per side; a UI preview, not a diff tool
 
 
 def parse_conflict_name(rel):
@@ -96,6 +97,107 @@ def list_conflicts(store, pair):
         })
     out.sort(key=lambda item: item["path"])
     return out
+
+
+def _read_side(root, rel):
+    """One side of a conflict, bounded and text-only when possible."""
+    path = _local(root, rel)
+    out = {"path": rel, "exists": os.path.isfile(path), "text": None,
+           "binary": False, "truncated": False, "size": None}
+    if not out["exists"]:
+        return out
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as fh:
+            data = fh.read(PREVIEW_LIMIT + 1)
+    except OSError as exc:
+        out["error"] = str(exc)
+        return out
+    out["size"] = size
+    out["truncated"] = len(data) > PREVIEW_LIMIT
+    data = data[:PREVIEW_LIMIT]
+    out["binary"] = b"\x00" in data
+    if not out["binary"]:
+        out["text"] = data.decode("utf-8", "replace")
+    return out
+
+
+def conflict_preview(store, pair, copy_rel):
+    """Both local sides of one conflict copy, for a side-by-side viewer."""
+    parsed = parse_conflict_name(copy_rel)
+    if not parsed:
+        raise ValueError("not a conflict copy")
+    copy_rel, original_rel = parsed
+    if not store.base_get(pair["id"], copy_rel):
+        raise ValueError("this conflict copy is already resolved")
+    root = pair["local_path"]
+    return {"path": copy_rel, "original": original_rel,
+            "copy": _read_side(root, copy_rel),
+            "original": _read_side(root, original_rel)}
+
+
+def merge_conflict(store, pair, drive, copy_rel, text):
+    """Write a hand-merged text over the original and drop the copy.
+
+    This is "keep_copy" with different bytes: the merged content becomes
+    the original on both sides, then the conflict copy is trashed remotely
+    and removed locally. Raises ValueError for unknown paths or binary
+    payloads; Drive errors propagate to the caller.
+    """
+    parsed = parse_conflict_name(copy_rel)
+    if not parsed:
+        raise ValueError("not a conflict copy")
+    copy_rel, original_rel = parsed
+    if not isinstance(text, str):
+        raise ValueError("merged content must be text")
+    if len(text.encode("utf-8")) > PREVIEW_LIMIT * 4:
+        raise ValueError("merged content is too large to save from the browser")
+    row = store.base_get(pair["id"], copy_rel)
+    if not row:
+        raise ValueError("this conflict copy is already resolved")
+
+    root = pair["local_path"]
+    copy_path = _local(root, copy_rel)
+    original_path = _local(root, original_rel)
+    os.makedirs(os.path.dirname(original_path) or ".", exist_ok=True)
+    with open(original_path, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
+
+    original_row = store.base_get(pair["id"], original_rel)
+    remote_id = original_row["remote_id"] if original_row else None
+    meta = None
+    if remote_id:
+        try:
+            meta = drive.update_content(remote_id, original_path)
+        except Exception:
+            meta = None
+    if meta is None:
+        parent_id = _remote_parent_id(store, pair, original_rel)
+        meta = drive.upload(original_path, os.path.basename(original_rel),
+                            parent_id)
+        remote_id = meta.get("id")
+
+    if row["remote_id"]:
+        drive.trash(row["remote_id"])
+    if os.path.lexists(copy_path):
+        os.remove(copy_path)
+    store.base_delete(pair["id"], copy_rel)
+
+    size = os.path.getsize(original_path)
+    store.base_put(
+        pair["id"], original_rel, "file", remote_id=remote_id,
+        local_md5=_md5(original_path), local_size=size,
+        local_mtime=os.path.getmtime(original_path),
+        remote_md5=meta.get("md5Checksum"),
+        remote_version=str(meta.get("version", "")),
+        remote_size=int(meta["size"]) if meta.get("size") else None)
+    store.log(pair["id"], "conflict-resolved", copy_rel,
+              f"merged both sides into {original_rel}; removed the copy")
+    store.recovery_log(pair["id"], original_rel, A_CONFLICT_RESOLVED,
+                       f"hand-merged the conflict into {original_rel}",
+                       f"{copy_rel} was removed after the merge")
+    return {"pair_id": pair["id"], "path": copy_rel,
+            "original": original_rel, "choice": "merge"}
 
 
 def resolve_conflict(store, pair, drive, copy_rel, choice):

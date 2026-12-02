@@ -475,6 +475,26 @@ def cmd_conflicts(args):
         store.close()
 
 
+def cmd_integrations(args):
+    """Install/remove the Nautilus script and Dolphin service menu."""
+    from drivesync import integrations
+    if args.action == "install":
+        paths = integrations.install()
+        print("Installed file-manager actions:")
+        for path in paths:
+            print(f"  {path}")
+        print("Nautilus may need a restart (nautilus -q) to show the script.")
+    elif args.action == "remove":
+        paths = integrations.remove()
+        print("Removed:" if paths else "Nothing to remove.")
+        for path in paths:
+            print(f"  {path}")
+    else:
+        for kind, path in integrations.targets().items():
+            print(f"{kind:9} {'installed' if path.exists() else 'missing'}: "
+                  f"{path}")
+
+
 def cmd_recovery(args):
     """Terminal access to the recovery layer (deletion holds, trash,
     versions, history).
@@ -971,6 +991,12 @@ def build_parser():
                    help="re-list Drive and rehash local files — the recovery "
                         "for editors that save with an unchanged mtime")
     s.set_defaults(fn=cmd_sync)
+
+    s = sub.add_parser("integrations",
+                       help="install/remove file-manager context-menu actions")
+    s.add_argument("action", nargs="?", default="install",
+                   choices=("install", "remove", "status"))
+    s.set_defaults(fn=cmd_integrations)
 
     s = sub.add_parser("conflicts", help="list/resolve conflict copies")
     s.add_argument("action", choices=["list", "resolve"])

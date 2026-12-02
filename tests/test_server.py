@@ -513,6 +513,17 @@ def test_conflicts_endpoints(client, tmp_path, monkeypatch):
     missing = c.get("/api/pairs/999/conflicts")
     assert missing.status_code == 404
 
+    (docs / "a.txt").write_text("original")
+    prev = c.get(f"/api/pairs/{pair_id}/conflicts/preview",
+                 query_string={"path": "a.conflict-20240102-030405.txt"})
+    body = prev.get_json()
+    assert body["ok"] is True
+    assert body["copy"]["text"] == "copy"
+    assert body["original"]["text"] == "original"
+    bad = c.get(f"/api/pairs/{pair_id}/conflicts/preview",
+                query_string={"path": "a.txt"})
+    assert bad.status_code == 400
+
 
 def test_dashboard_bind_host_is_loopback_only():
     from drivesync.server import is_loopback_host
@@ -864,3 +875,42 @@ def test_cancel_reports_a_finished_job_as_done(client, monkeypatch):
             break
         time.sleep(0.01)
     assert c.delete(f"/api/accounts/auth/{job}").get_json()["status"] == "done"
+
+
+def test_theme_css_and_manifest_are_served(client):
+    c, _ = client
+    css = c.get("/theme.css")
+    assert css.status_code == 200
+    assert "text/css" in css.headers["Content-Type"]
+    body = css.get_data(as_text=True)
+    assert ':root[data-theme="nord-dark"]' in body
+    assert "--glass-panel" in body
+
+    m = c.get("/api/themes").get_json()
+    assert m["ok"] is True
+    assert any(t["key"] == "amoled" for t in m["themes"])
+    assert "blue" in m["accents"]
+    assert m["system_accent"].startswith("#")
+
+
+def test_index_links_generated_theme_css_and_boot_script(client):
+    c, _ = client
+    html = c.get("/").get_data(as_text=True)
+    assert 'href="theme.css"' in html
+    assert 'src="boot.js"' in html
+    assert 'id="glassBtns"' in html
+    assert 'rel="manifest"' in html
+    assert 'id="paletteBackdrop"' in html
+    assert 'id="diffBackdrop"' in html
+
+
+def test_pwa_manifest_and_service_worker_are_served(client):
+    c, _ = client
+    m = c.get("/manifest.webmanifest")
+    assert m.status_code == 200
+    data = m.get_json()
+    assert data["name"] == "DriveSync"
+    assert data["icons"][0]["src"] == "icon.svg"
+    sw = c.get("/sw.js")
+    assert sw.status_code == 200
+    assert "drivesync-shell" in sw.get_data(as_text=True)

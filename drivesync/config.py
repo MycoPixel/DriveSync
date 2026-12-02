@@ -28,6 +28,11 @@ DEFAULT_CONFIG = {
                                   # connections (Phase 4.3)
     "metered_action": "pause",    # pause | throttle — what metered means
     "metered_bandwidth_kb": 1024, # cap while throttled; 0 = no extra cap
+    "respect_battery": True,      # defer/throttle automatic passes on battery
+    "battery_action": "throttle",  # pause | throttle
+    "battery_bandwidth_kb": 512,  # cap while throttled on battery
+    "idle_only": False,           # automatic passes only while desktop is idle
+    "idle_seconds": 120,          # how long "idle" means
     "digest_enabled": False,      # daily "what synced" summary (Phase 4.4)
     "digest_time": "18:00",       # HH:MM — fires on the first tick at/after
     "digest_skip_empty": True,    # stay quiet when nothing happened
@@ -48,9 +53,14 @@ DEFAULT_CONFIG = {
                                   # re-listing the whole tree every pass
     "history_versions": 10,       # old local versions kept per file before a
                                   # pull overwrites it; 0 = keep none
-    "theme": "system",            # system | light | dark | glass-light |
-                                  # glass-dark | graphite-light | graphite-dark
-    "accent": "blue",             # buttons + selection highlight color
+    "theme": "system",            # any themes.THEMES key (system | light |
+                                  # dark | glass-* | aurora-* | graphite-* |
+                                  # nord-* | catppuccin-* | amoled | …)
+    "accent": "blue",             # preset name, "system", or #RRGGBB
+    "glass_intensity": "soft",    # off | soft | strong (decorative styles)
+    "pre_sync_hook": "",          # shell command run once before a pass
+    "post_sync_hook": "",         # shell command run once after a pass
+    "hook_timeout": 60,           # seconds before a hook is stopped
     "language": "en",             # interface language: en | es
     "start_at_login": False,      # XDG autostart entry (desktop sessions)
     # Desktop window state (GTK app only): restored on the next launch.
@@ -178,10 +188,27 @@ def save_config(cfg: dict) -> dict:
     if merged["theme"] is None:
         raise ValueError(
             f"theme must be one of: {', '.join(themes.THEMES)}")
-    merged["accent"] = str(merged["accent"] or "blue")
-    if merged["accent"] not in themes.ACCENTS:
+    merged["accent"] = str(merged["accent"] or "blue").strip()
+    if not themes.valid_accent(merged["accent"]):
         raise ValueError(
-            f"accent must be one of: {', '.join(themes.ACCENTS)}")
+            "accent must be one of: "
+            f"{', '.join(themes.ACCENTS)}, system, or #RRGGBB")
+    merged["glass_intensity"] = str(
+        merged["glass_intensity"] or "soft").strip().lower()
+    if merged["glass_intensity"] not in ("off", "soft", "strong"):
+        raise ValueError("glass_intensity must be one of: off, soft, strong")
+    for key in ("pre_sync_hook", "post_sync_hook"):
+        value = str(merged[key] or "").strip()
+        if len(value) > 2000:
+            raise ValueError(f"{key} must be at most 2000 characters")
+        merged[key] = value
+    try:
+        hook_timeout = int(merged["hook_timeout"])
+    except (TypeError, ValueError):
+        raise ValueError("hook_timeout must be an integer (seconds)")
+    if not (1 <= hook_timeout <= 3600):
+        raise ValueError("hook_timeout must be between 1 and 3600 seconds")
+    merged["hook_timeout"] = hook_timeout
     merged["language"] = str(merged["language"] or "en")
     if merged["language"] not in ("en", "es"):
         raise ValueError("language must be 'en' or 'es'")
@@ -248,6 +275,27 @@ def save_config(cfg: dict) -> dict:
         raise ValueError("metered_bandwidth_kb must be 0 (no throttle "
                          "cap) or higher")
     merged["metered_bandwidth_kb"] = metered_bw
+
+    merged["respect_battery"] = bool(merged["respect_battery"])
+    battery_action = str(merged["battery_action"] or "throttle").strip().lower()
+    if battery_action not in ("pause", "throttle"):
+        raise ValueError("battery_action must be 'pause' or 'throttle'")
+    merged["battery_action"] = battery_action
+    try:
+        battery_bw = int(merged["battery_bandwidth_kb"])
+    except (TypeError, ValueError):
+        raise ValueError("battery_bandwidth_kb must be an integer (KB/s)")
+    if battery_bw < 0:
+        raise ValueError("battery_bandwidth_kb must be 0 (no cap) or higher")
+    merged["battery_bandwidth_kb"] = battery_bw
+    merged["idle_only"] = bool(merged["idle_only"])
+    try:
+        idle = int(merged["idle_seconds"])
+    except (TypeError, ValueError):
+        raise ValueError("idle_seconds must be an integer (seconds)")
+    if not (5 <= idle <= 86400):
+        raise ValueError("idle_seconds must be between 5 and 86400")
+    merged["idle_seconds"] = idle
 
     merged["digest_enabled"] = bool(merged["digest_enabled"])
     merged["digest_skip_empty"] = bool(merged["digest_skip_empty"])

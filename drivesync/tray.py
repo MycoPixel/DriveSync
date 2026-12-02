@@ -70,6 +70,9 @@ def _menu(pystray, worker, url):
     def open_dashboard():
         webbrowser.open(url)
 
+    def open_recovery():
+        webbrowser.open(url.rstrip("/") + "/#recovery")
+
     def sync_now():
         worker.sync_now()
 
@@ -86,6 +89,7 @@ def _menu(pystray, worker, url):
     return pystray.Menu(
         pystray.MenuItem(i18n.t("Open dashboard"), open_dashboard,
                          default=True),
+        pystray.MenuItem(i18n.t("Recovery"), open_recovery),
         pystray.MenuItem(i18n.t("Sync now"), sync_now),
         pystray.MenuItem(i18n.t("Pause background sync"), pause),
         pystray.MenuItem(i18n.t("Resume background sync"), resume),

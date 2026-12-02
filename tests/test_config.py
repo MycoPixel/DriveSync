@@ -77,3 +77,20 @@ def test_drive_scope_is_normalized_and_validated():
     assert config.update_config(drive_scope="full")["drive_scope"] == "full"
     with pytest.raises(ValueError):
         config.update_config(drive_scope="write")
+
+
+def test_appearance_accepts_presets_system_and_custom_hex():
+    assert config.update_config(theme="nord-dark")["theme"] == "nord-dark"
+    assert config.update_config(accent="system")["accent"] == "system"
+    assert config.update_config(accent="#12AbEf")["accent"] == "#12AbEf"
+    with pytest.raises(ValueError):
+        config.update_config(accent="#12345")
+    with pytest.raises(ValueError):
+        config.update_config(accent="chartreuse")
+
+
+def test_glass_intensity_is_validated():
+    assert config.update_config(glass_intensity="strong")["glass_intensity"] \
+        == "strong"
+    with pytest.raises(ValueError):
+        config.update_config(glass_intensity="maximum")

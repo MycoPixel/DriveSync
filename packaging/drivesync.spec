@@ -6,7 +6,7 @@
 # The package mirrors the .deb layout: python code in a private directory,
 # launcher in /usr/bin, menu launcher, icon and a systemd user unit.
 Name:           drivesync
-Version:        0.8.0
+Version:        0.9.0
 # No distro release suffix: this is a noarch, pure-python package and a
 # host-specific tag made the artifact name differ per build machine for no
 # benefit. Keep release/name stable everywhere.
@@ -177,6 +177,17 @@ EOF
 %{_userunitdir}/drivesync.service
 
 %changelog
+* %{chlogdate} MycoPixel (DriveSync contributors) <drivesync@localhost> - 0.9.0-1
+- Sixteen themes and a generated theme sheet, liquid-glass styles with Off/
+  Soft/Strong intensity, custom and desktop-derived accents
+- Desktop Recovery tab (holds, local trash, versions, Drive trash, history)
+  and conflict comparison with a hand-merge editor
+- Command palette (Ctrl/⌘ K), tray Recovery entry and dashboard deep links
+- Optional pre/post sync hooks, battery and idle-aware automatic passes and
+  a Drive quota pre-flight in the preview
+- Nautilus and Dolphin "Sync with DriveSync" context actions and an
+  installable PWA shell
+
 * %{chlogdate} MycoPixel (DriveSync contributors) <drivesync@localhost> - 0.8.0-1
 - Read-only mode is enforced by the sync engine; graceful SIGTERM shutdown
   and WAL checkpoint

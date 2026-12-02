@@ -300,6 +300,22 @@ const ES = {
     'Usar el feed de cambios de Drive <span class="muted">(escaneo incremental; apagado = relistar todo cada ciclo)</span>',
   "set.convert": 'Convert Google Docs/Sheets/Slides to Office files <span class="muted">(Docs → .docx, Sheets → .xlsx, Slides → .pptx, Drawings → .png)</span>|' +
     'Convertir Docs/Sheets/Slides de Google a archivos Office <span class="muted">(Docs → .docx, Sheets → .xlsx, Slides → .pptx, Drawings → .png)</span>',
+  "set.battery": 'Respect battery power <span class="muted">(defer or throttle automatic passes while on battery; manual syncs always run)</span>|' +
+    'Respetar la batería <span class="muted">(aplaza o limita las pasadas automáticas con batería; las manuales siempre se ejecutan)</span>',
+  "set.batteryaction": 'On battery power <span class="muted">(pause defers automatic passes; throttle caps transfers below)</span>|' +
+    'Con batería <span class="muted">(pausar aplaza las pasadas automáticas; limitar aplica el tope de abajo)</span>',
+  "set.batterybw": 'Battery throttle cap <span class="muted">(KB/s while on battery and throttling is on; 0 = no cap)</span>|' +
+    'Tope con batería <span class="muted">(KB/s con batería y límite activo; 0 = sin tope)</span>',
+  "set.idleonly": 'Sync only while the desktop is idle <span class="muted">(automatic passes wait for no input; manual syncs always run)</span>|' +
+    'Sincronizar solo con el escritorio inactivo <span class="muted">(las pasadas automáticas esperan a que no haya actividad; las manuales siempre se ejecutan)</span>',
+  "set.idleseconds": 'Idle for at least <span class="muted">(seconds before an automatic pass may start)</span>|' +
+    'Inactivo durante al menos <span class="muted">(segundos antes de que pueda empezar una pasada automática)</span>',
+  "set.presync": 'Pre-sync hook <span class="muted">(optional shell command, once per pass before scanning)</span>|' +
+    'Comando previo a la sincronización <span class="muted">(opcional, una vez por pasada antes de analizar)</span>',
+  "set.postsync": 'Post-sync hook <span class="muted">(optional shell command, once per pass after the summary)</span>|' +
+    'Comando posterior a la sincronización <span class="muted">(opcional, una vez por pasada tras el resumen)</span>',
+  "set.hooktimeout": 'Hook timeout <span class="muted">(seconds; a hung hook is stopped and logged)</span>|' +
+    'Tiempo límite del comando <span class="muted">(segundos; un comando colgado se detiene y se registra)</span>',
   "set.ignores": 'Ignore patterns <span class="muted">(one per line, glob style)</span>|' +
     'Patrones a ignorar <span class="muted">(uno por línea, estilo glob)</span>',
   "set.keyring": 'Keep OAuth tokens in the system keyring <span class="muted">(Secret Service/KWallet; needs the optional keyring package — otherwise tokens stay in the private 0600 database)</span>|' +
@@ -504,6 +520,20 @@ const ES = {
   "Liquid glass dark": "Cristal líquido oscuro",
   "Graphite light": "Grafito claro",
   "Graphite dark": "Grafito oscuro",
+  "Aurora light": "Aurora claro",
+  "Aurora dark": "Aurora oscuro",
+  "Nord light": "Nord claro",
+  "Nord dark": "Nord oscuro",
+  "Catppuccin Latte": "Catppuccin Latte",
+  "Catppuccin Mocha": "Catppuccin Mocha",
+  "AMOLED": "AMOLED",
+  "High contrast": "Alto contraste",
+  "Paper": "Papel",
+  "Glass intensity": "Intensidad del cristal",
+  "Soft": "Suave",
+  "Strong": "Intensa",
+  "Match desktop accent": "Usar el color del escritorio",
+  "Custom accent color": "Color de acento personalizado",
   "Base theme": "Tema base",
   "Style variants": "Variantes de estilo",
   "Button & highlight color": "Color de botones y resaltado",
@@ -534,6 +564,14 @@ const ES = {
   "Ack local deletion": "Confirmar borrado local",
   "Ack Drive deletion": "Confirmar borrado en Drive",
   "Action": "Acción",
+  "Section": "Sección",
+  "Pair": "Par",
+  "Search or run a command…": "Buscar o ejecutar un comando…",
+  "Type a section, pair or action…": "Escribe una sección, par o acción…",
+  "↑ ↓ to choose · Enter to run · Esc to close":
+    "↑ ↓ para elegir · Enter para ejecutar · Esc para cerrar",
+  "No matches.": "Sin coincidencias.",
+  "Switch language": "Cambiar idioma",
   "Path": "Ruta",
   "Detail": "Detalle",
   // Phase 2.5 — Google Drive browser tab
@@ -594,6 +632,27 @@ const ES = {
     "seguridad. No se borró nada — confirma abajo o conserva todos los " +
     "archivos. La recuperación nunca propaga un borrado sin que decidas.",
   "Conflict copies": "Copias en conflicto",
+  "Compare…": "Comparar…",
+  "Compare conflict": "Comparar conflicto",
+  "The left side is the conflict copy, the right side is the current original.":
+    "La izquierda es la copia en conflicto, la derecha es el original actual.",
+  "Conflict copy": "Copia en conflicto",
+  "Original": "Original",
+  "Merged result": "Resultado combinado",
+  "Save merged result": "Guardar resultado combinado",
+  "Use the copy": "Usar la copia",
+  "Use the original": "Usar el original",
+  "Merged result saved": "Resultado combinado guardado",
+  "Kept the copy": "Se conservó la copia",
+  "Kept the original": "Se conservó el original",
+  "(missing locally)": "(falta localmente)",
+  "(binary file — no text preview)": "(archivo binario — sin vista de texto)",
+  "(truncated)": "(truncado)",
+  "Upload payload: {need} · Drive free: {free}":
+    "Carga a subir: {need} · Libre en Drive: {free}",
+  "⚠ short by {n}": "⚠ faltan {n}",
+  "Binary files cannot be merged as text — use the copy or the original.":
+    "Los archivos binarios no se pueden combinar como texto — usa la copia o el original.",
   "Locally preserved copies (trash)": "Copias conservadas localmente (papelera)",
   "recovery-trash-hint": "Deleted files are never destroyed — the app moves them here first. Restore any copy to its original path; if the path is taken, it comes back renamed.|" +
     "Los archivos borrados nunca se destruyen — la app los mueve primero " +
@@ -703,23 +762,23 @@ function T(s, obj = {}) {
   return t(s).replace(/\{(\w+)\}/g, (m, k) => (obj[k] !== undefined ? obj[k] : m));
 }
 
-/* ---------- appearance: theme + accent (per browser, localStorage) ---------- */
-/* Base themes first, then the decorative styles; each style has an explicit
-   light and dark variant. */
-const THEMES = ["system", "light", "dark",
+/* ---------- appearance: theme + accent (shared with config.json) ---------- */
+/* Fallbacks so the first paint works before /api/themes answers; the server
+   manifest is authoritative and replaces these on boot. */
+let THEMES = ["system", "light", "dark",
   "glass-light", "glass-dark", "graphite-light", "graphite-dark"];
-const THEME_GROUPS = [
+let THEME_GROUPS = [
   { label: "Base theme", keys: ["system", "light", "dark"] },
   { label: "Style variants",
     keys: ["glass-light", "glass-dark", "graphite-light", "graphite-dark"] },
 ];
-const THEME_LABELS = {
+let THEME_LABELS = {
   system: "System", light: "Light", dark: "Dark",
   "glass-light": "Liquid glass light", "glass-dark": "Liquid glass dark",
   "graphite-light": "Graphite light", "graphite-dark": "Graphite dark",
 };
 /* accent palettes: [filled-button bg, pressed bg] per light/dark render */
-const ACCENTS = {
+let ACCENTS = {
   blue:   { light: ["#0b57d0", "#0842a0"], dark: ["#6ea8ff", "#3b82f6"] },
   teal:   { light: ["#00796b", "#005c50"], dark: ["#4dd0c0", "#26a69a"] },
   green:  { light: ["#188038", "#106328"], dark: ["#66d19e", "#34a06a"] },
@@ -728,17 +787,92 @@ const ACCENTS = {
   orange: { light: ["#e65100", "#a83a00"], dark: ["#ffb74d", "#fb8c00"] },
   red:    { light: ["#b3261e", "#871a15"], dark: ["#ef8a80", "#e05548"] },
 };
+let THEME_META = {};
+let SYSTEM_ACCENT = "#0b57d0";
 let _theme = localStorage.getItem("ds_theme") || "system";
 /* configs saved before the light/dark split used dark-only names */
 if (_theme === "glass") _theme = "glass-dark";
 if (_theme === "graphite") _theme = "graphite-dark";
 if (!THEMES.includes(_theme)) _theme = "system";
 let _accent = localStorage.getItem("ds_accent") || "blue";
+let _glassIntensity = localStorage.getItem("ds_glass") || "soft";
+if (!["off", "soft", "strong"].includes(_glassIntensity)) _glassIntensity = "soft";
+
+const isHexAccent = (v) => /^#[0-9a-fA-F]{6}$/.test(String(v || ""));
+function themeGlass() {
+  const meta = THEME_META[_theme];
+  return meta ? !!meta.glass : /^(glass|aurora)/.test(_theme);
+}
+
+/* ---- small colour helpers for custom/system accents (mirror themes.py) ---- */
+function _rgb(hex) {
+  const h = hex.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16),
+          parseInt(h.slice(4, 6), 16)];
+}
+function _hex(rgb) {
+  return "#" + rgb.map((c) => Math.max(0, Math.min(255, Math.round(c)))
+    .toString(16).padStart(2, "0")).join("");
+}
+function _mix(a, b, t) {
+  const ra = _rgb(a), rb = _rgb(b);
+  return _hex(ra.map((c, i) => c + (rb[i] - c) * t));
+}
+function _rgba(hex, alpha) {
+  const [r, g, b] = _rgb(hex);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+function _luminance(hex) {
+  const f = (c) => { c /= 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const [r, g, b] = _rgb(hex);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function deriveAccent(hex, dark) {
+  let color = hex;
+  const lum = _luminance(color);
+  if (dark && lum < 0.28) color = _mix(color, "#ffffff", 0.45);
+  if (!dark && lum > 0.55) color = _mix(color, "#000000", 0.45);
+  if (dark) {
+    return {
+      strong: _mix(color, "#ffffff", 0.18),
+      pressed: _mix(color, "#ffffff", 0.34),
+      soft: _mix(color, "#000000", 0.55),
+      ink: "#ffffff",
+      rgba: _rgba(color, 0.35),
+    };
+  }
+  return {
+    strong: color,
+    pressed: _mix(color, "#000000", 0.18),
+    soft: _mix(color, "#ffffff", 0.80),
+    ink: _mix(color, "#000000", 0.72),
+    rgba: _rgba(color, 0.35),
+  };
+}
 
 /* Appearance is shared with the desktop app through config.json. The
    localStorage copy is only a fast first paint; the server wins on boot. */
 function saveAppearance(partial) {
   api("/api/settings", { method: "POST", body: partial }).catch(() => {});
+}
+
+/* The manifest is the single source of truth for theme keys, labels and
+   accent shades.  Until it arrives the small fallback above keeps the page
+   usable; a failed fetch simply leaves the fallbacks in place. */
+async function loadThemeManifest() {
+  try {
+    const m = await api("/api/themes");
+    THEMES = m.themes.map((x) => x.key);
+    THEME_GROUPS = m.groups.map((g) => ({ label: g.label, keys: g.keys }));
+    THEME_LABELS = Object.fromEntries(m.themes.map((x) => [x.key, x.label]));
+    THEME_META = Object.fromEntries(m.themes.map((x) => [x.key, x]));
+    ACCENTS = m.accents;
+    SYSTEM_ACCENT = m.system_accent || SYSTEM_ACCENT;
+    if (!THEMES.includes(_theme)) _theme = "system";
+    applyTheme();
+    renderAppearance();
+  } catch (e) { /* keep the fallbacks */ }
 }
 
 async function loadAppearanceFromConfig() {
@@ -751,10 +885,18 @@ async function loadAppearanceFromConfig() {
       localStorage.setItem("ds_theme", _theme);
       changed = true;
     }
-    if (settings.accent && ACCENTS[settings.accent]
-        && settings.accent !== _accent) {
-      _accent = settings.accent;
+    const accent = settings.accent;
+    if (accent && (accent === "system" || isHexAccent(accent)
+                   || ACCENTS[accent]) && accent !== _accent) {
+      _accent = accent;
       localStorage.setItem("ds_accent", _accent);
+      changed = true;
+    }
+    const glass = settings.glass_intensity;
+    if (["off", "soft", "strong"].includes(glass)
+        && glass !== _glassIntensity) {
+      _glassIntensity = glass;
+      localStorage.setItem("ds_glass", _glassIntensity);
       changed = true;
     }
     const lang = settings.language === "es" ? "es" : "en";
@@ -773,22 +915,54 @@ async function loadAppearanceFromConfig() {
 
 const _darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
 function themeIsDark() {
+  if (_theme === "system") return _darkMQ.matches;
+  const meta = THEME_META[_theme];
+  if (meta && meta.dark !== null) return !!meta.dark;
   return _theme === "dark" || _theme.endsWith("-dark")
-    || (_theme === "system" && _darkMQ.matches);
+    || _theme === "amoled" || _theme === "high-contrast";
+}
+
+function applyGlass() {
+  const glassy = themeGlass();
+  const intensity = _glassIntensity;
+  const root = document.documentElement;
+  root.dataset.glass = glassy && intensity !== "off" ? "1" : "0";
+  root.dataset.glassIntensity = intensity;
 }
 
 function applyTheme() {
-  document.body.dataset.theme = _theme;
+  const root = document.documentElement;
+  root.dataset.theme = _theme;
+  applyGlass();
   applyAccent();                     // accent shades differ per light/dark
 }
 
 function applyAccent() {
-  const variant = ACCENTS[_accent] || ACCENTS.blue;
-  const [a, press] = themeIsDark() ? variant.dark : variant.light;
-  document.body.style.setProperty("--accent", a);
-  document.body.style.setProperty("--accent-press", press);
+  const dark = themeIsDark();
+  let shades;
+  if (_accent === "system") {
+    shades = deriveAccent(SYSTEM_ACCENT, dark);
+  } else if (isHexAccent(_accent)) {
+    shades = deriveAccent(_accent, dark);
+  } else {
+    const variant = ACCENTS[_accent] || ACCENTS.blue;
+    const [strong, press] = dark ? variant.dark : variant.light;
+    shades = {
+      strong,
+      pressed: press,
+      soft: _mix(strong, dark ? "#000000" : "#ffffff", dark ? 0.55 : 0.80),
+      ink: dark ? "#ffffff" : _mix(strong, "#000000", 0.72),
+      rgba: _rgba(strong, 0.35),
+    };
+  }
+  const root = document.documentElement;
+  root.style.setProperty("--accent", shades.strong);
+  root.style.setProperty("--accent-press", shades.pressed);
+  root.style.setProperty("--accent-soft", shades.soft);
+  root.style.setProperty("--accent-ink", shades.ink);
+  root.style.setProperty("--accent-rgba", shades.rgba);
 }
-_darkMQ.addEventListener?.("change", applyAccent);
+_darkMQ.addEventListener?.("change", applyTheme);
 
 function renderAppearance() {
   const themes = $("#themeBtns");
@@ -804,7 +978,7 @@ function renderAppearance() {
       for (const th of group.keys) {
         const b = document.createElement("button");
         b.className = "theme-chip" + (th === _theme ? " active" : "");
-        b.textContent = t(THEME_LABELS[th]);
+        b.textContent = t(THEME_LABELS[th] || th);
         b.addEventListener("click", () => {
           _theme = th;
           localStorage.setItem("ds_theme", th);
@@ -820,9 +994,10 @@ function renderAppearance() {
   const accents = $("#accentBtns");
   if (accents) {
     accents.innerHTML = "";
+    const dark = themeIsDark();
     for (const [name, pal] of Object.entries(ACCENTS)) {
       const b = document.createElement("button");
-      const variant = themeIsDark() ? pal.dark : pal.light;
+      const variant = dark ? pal.dark : pal.light;
       b.className = "swatch" + (name === _accent ? " active" : "");
       b.style.background = variant[0];
       b.title = name;
@@ -835,6 +1010,61 @@ function renderAppearance() {
         saveAppearance({ accent: name });
       });
       accents.appendChild(b);
+    }
+    const sys = document.createElement("button");
+    sys.className = "swatch swatch-system" + (_accent === "system" ? " active" : "");
+    sys.title = t("Match desktop accent");
+    sys.setAttribute("aria-label", t("Match desktop accent"));
+    sys.addEventListener("click", () => {
+      _accent = "system";
+      localStorage.setItem("ds_accent", "system");
+      applyAccent();
+      renderAppearance();
+      saveAppearance({ accent: "system" });
+    });
+    accents.appendChild(sys);
+
+    const custom = document.createElement("input");
+    custom.type = "color";
+    custom.className = "swatch accent-custom" + (isHexAccent(_accent) ? " active" : "");
+    custom.value = isHexAccent(_accent) ? _accent
+      : (ACCENTS[_accent] ? (dark ? ACCENTS[_accent].dark[0]
+        : ACCENTS[_accent].light[0]) : SYSTEM_ACCENT);
+    custom.title = t("Custom accent color");
+    custom.setAttribute("aria-label", t("Custom accent color"));
+    custom.addEventListener("input", () => {
+      _accent = custom.value;
+      applyAccent();
+    });
+    custom.addEventListener("change", () => {
+      localStorage.setItem("ds_accent", _accent);
+      saveAppearance({ accent: _accent });
+      renderAppearance();
+    });
+    accents.appendChild(custom);
+  }
+  const glass = $("#glassBtns");
+  if (glass) {
+    glass.innerHTML = "";
+    if (themeGlass()) {
+      const lbl = document.createElement("span");
+      lbl.className = "lbl";
+      lbl.textContent = t("Glass intensity");
+      glass.appendChild(lbl);
+      for (const [key, label] of [["off", "Off"], ["soft", "Soft"],
+                                  ["strong", "Strong"]]) {
+        const b = document.createElement("button");
+        b.className = "theme-chip" + (key === _glassIntensity ? " active" : "");
+        b.textContent = t(label);
+        b.addEventListener("click", () => {
+          _glassIntensity = key;
+          localStorage.setItem("ds_glass", key);
+          applyGlass();
+          renderAppearance();
+          saveAppearance({ glass_intensity: key });
+        });
+        glass.appendChild(b);
+      }
     }
   }
   const lang = $("#langBtn");
@@ -1428,6 +1658,15 @@ async function openPreview(pairId) {
         ? T("Both sides match, but {n} deletion(s) remain blocked by the safety limit.", { n: res.blocked })
         : t("Nothing to sync — both sides already match.");
     }
+    if (res.quota && res.quota.limit) {
+      const free = res.quota.free == null ? null : humanBytes(res.quota.free);
+      summary += " · " + T("Upload payload: {need} · Drive free: {free}",
+        { need: humanBytes(res.quota.upload_bytes || 0),
+          free: free == null ? "?" : free });
+      if (res.quota_shortfall > 0) {
+        summary += " · " + T("⚠ short by {n}", { n: humanBytes(res.quota_shortfall) });
+      }
+    }
     $("#previewSummary").textContent = summary;
     // Phase 3.1: the planner explains every op (reasons[]) and knows the
     // transfer payload sizes (sizes[]); both arrays align with ops[].
@@ -1517,12 +1756,15 @@ async function openConflicts(pairId) {
             <span>⚠ <b>${esc(c.path)}</b><br>
               <span class="muted small">${esc(T("original: {path} · {size}", { path: c.original, size }))}${onDisk}</span></span>
             <span class="row">
+              <button class="btn ghost small" data-cdiff="${esc(c.path)}">${esc(t("Compare…"))}</button>
               <button class="btn ghost small" data-ccopy="${esc(c.path)}">${esc(t("Keep copy"))}</button>
               <button class="btn ghost small" data-corig="${esc(c.path)}">${esc(t("Keep original"))}</button>
               <button class="btn ghost small" data-cboth="${esc(c.path)}">${esc(t("Keep both"))}</button>
             </span></div>`;
         }).join("")
       : `<p class="muted">${esc(t("No conflict copies — everything is resolved. 🎉"))}</p>`;
+    document.querySelectorAll("[data-cdiff]").forEach((b) =>
+      b.addEventListener("click", () => openConflictDiff(pairId, b.dataset.cdiff)));
     document.querySelectorAll("[data-ccopy],[data-corig],[data-cboth]").forEach((b) =>
       b.addEventListener("click", async () => {
         const path = b.dataset.ccopy || b.dataset.corig || b.dataset.cboth;
@@ -1549,6 +1791,70 @@ async function openConflicts(pairId) {
     $("#conflictsList").innerHTML = `<p class="msg err">${esc(e.message)}</p>`;
   }
 }
+/* Side-by-side text preview plus a hand-merge editor.  Binary or very
+   large sides are shown as a note; the merge box is still available so a
+   user can type a replacement without loading the bytes into the page. */
+const _diff = { pair: null, path: null, copy: "", original: "" };
+async function openConflictDiff(pairId, path) {
+  _diff.pair = pairId;
+  _diff.path = path;
+  $("#diffTitle").textContent = `${t("Compare conflict")} — ${path}`;
+  $("#diffHint").textContent = t("The left side is the conflict copy, the right side is the current original.");
+  $("#diffMsg").textContent = "";
+  $("#diffCopy").textContent = t("loading…");
+  $("#diffOriginal").textContent = t("loading…");
+  $("#diffMerge").value = "";
+  $("#diffBackdrop").classList.remove("hidden");
+  try {
+    const d = await api(`/api/pairs/${pairId}/conflicts/preview?path=${encodeURIComponent(path)}`);
+    _diff.copy = d.copy.text || "";
+    _diff.original = d.original.text || "";
+    const show = (side) => {
+      if (!side.exists) return t("(missing locally)");
+      if (side.binary) return t("(binary file — no text preview)");
+      return (side.text || "") + (side.truncated ? "\n…" + t("(truncated)") : "");
+    };
+    $("#diffCopyLabel").textContent = `${t("Conflict copy")} · ${d.copy.path}`;
+    $("#diffOriginalLabel").textContent = `${t("Original")} · ${d.original.path}`;
+    $("#diffCopy").textContent = show(d.copy);
+    $("#diffOriginal").textContent = show(d.original);
+    $("#diffMerge").value = d.original.binary ? "" : (d.original.text || "");
+    $("#diffSave").disabled = d.copy.binary || d.original.binary;
+    if (d.copy.binary || d.original.binary) {
+      setMsg("#diffMsg", t("Binary files cannot be merged as text — use the copy or the original."), "err");
+    }
+  } catch (err) {
+    setMsg("#diffMsg", err.message, "err");
+  }
+}
+async function _diffResolve(choice, text) {
+  const pairId = _diff.pair, path = _diff.path;
+  $("#diffSave").disabled = true;
+  try {
+    if (choice === "merge") {
+      await api(`/api/pairs/${pairId}/conflicts/merge`,
+                { method: "POST", body: { path, text } });
+      toast(t("Merged result saved"));
+    } else {
+      await api(`/api/pairs/${pairId}/conflicts/resolve`,
+                { method: "POST", body: { path, choice } });
+      toast(choice === "keep_copy" ? t("Kept the copy") : t("Kept the original"));
+    }
+    $("#diffBackdrop").classList.add("hidden");
+    openConflicts(pairId);
+  } catch (err) {
+    setMsg("#diffMsg", err.message, "err");
+    $("#diffSave").disabled = false;
+  }
+}
+$("#diffSave").addEventListener("click", () => _diffResolve("merge", $("#diffMerge").value));
+$("#diffUseCopy").addEventListener("click", () => _diffResolve("keep_copy"));
+$("#diffUseOriginal").addEventListener("click", () => _diffResolve("keep_original"));
+$("#diffClose").addEventListener("click", () => $("#diffBackdrop").classList.add("hidden"));
+$("#diffBackdrop").addEventListener("click", (e) => {
+  if (e.target === $("#diffBackdrop")) $("#diffBackdrop").classList.add("hidden");
+});
+
 $("#conflictsClose").addEventListener("click", () => $("#conflictsBackdrop").classList.add("hidden"));
 $("#conflictsBackdrop").addEventListener("click", (e) => {
   if (e.target === $("#conflictsBackdrop")) $("#conflictsBackdrop").classList.add("hidden");
@@ -2345,6 +2651,9 @@ async function loadSettings() {
     $("#setInterval").value = settings.sync_interval;
     $("#setPolicy").value = settings.conflict_policy;
     $("#setIgnores").value = settings.ignore_patterns.join("\n");
+    $("#setPreHook").value = settings.pre_sync_hook || "";
+    $("#setPostHook").value = settings.post_sync_hook || "";
+    $("#setHookTimeout").value = settings.hook_timeout ?? 60;
     $("#setDeleteLimit").value = settings.delete_safety_limit;
     $("#setConcurrency").value = settings.transfer_concurrency;
     $("#setHistory").value = settings.history_versions ?? 10;
@@ -2364,6 +2673,11 @@ async function loadSettings() {
     $("#setRespectMetered").checked = settings.respect_metered !== false;
     $("#setMeteredAction").value = settings.metered_action || "pause";
     $("#setMeteredBw").value = settings.metered_bandwidth_kb ?? 1024;
+    $("#setRespectBattery").checked = settings.respect_battery !== false;
+    $("#setBatteryAction").value = settings.battery_action || "throttle";
+    $("#setBatteryBw").value = settings.battery_bandwidth_kb ?? 512;
+    $("#setIdleOnly").checked = settings.idle_only === true;
+    $("#setIdleSeconds").value = settings.idle_seconds ?? 120;
     $("#setDigest").checked = settings.digest_enabled === true;
     $("#setDigestTime").value = settings.digest_time || "";
     $("#setDigestSkip").checked = settings.digest_skip_empty !== false;
@@ -2408,6 +2722,11 @@ $("#settingsForm").addEventListener("submit", async (e) => {
         respect_metered: $("#setRespectMetered").checked,
         metered_action: $("#setMeteredAction").value,
         metered_bandwidth_kb: +$("#setMeteredBw").value,
+        respect_battery: $("#setRespectBattery").checked,
+        battery_action: $("#setBatteryAction").value,
+        battery_bandwidth_kb: +$("#setBatteryBw").value,
+        idle_only: $("#setIdleOnly").checked,
+        idle_seconds: +$("#setIdleSeconds").value,
         digest_enabled: $("#setDigest").checked,
         digest_time: $("#setDigestTime").value,
         digest_skip_empty: $("#setDigestSkip").checked,
@@ -2416,6 +2735,9 @@ $("#settingsForm").addEventListener("submit", async (e) => {
         incremental_scan: $("#setIncremental").checked,
         convert_google_docs: $("#setConvertDocs").checked,
         ignore_patterns: $("#setIgnores").value.split("\n").map((s) => s.trim()).filter(Boolean),
+        pre_sync_hook: $("#setPreHook").value,
+        post_sync_hook: $("#setPostHook").value,
+        hook_timeout: +$("#setHookTimeout").value,
       },
     });
     setMsg("#settingsMsg", t("Saved."), "ok");
@@ -2434,6 +2756,108 @@ $("#setForgetKeyring")?.addEventListener("click", async () => {
     const r = await api("/api/settings/keyring/forget", { method: "POST" });
     toast(T("Removed {n} keyring entries", { n: r.moved || 0 }));
   } catch (err) { toast(err.message); }
+});
+
+/* ---------- command palette / global search ---------- */
+let _paletteItems = [];
+let _paletteIndex = 0;
+
+function _gotoTab(name) {
+  const b = document.querySelector(`#tabs button[data-tab="${name}"]`);
+  if (b) b.click();
+}
+
+function _paletteCommands() {
+  const out = [
+    { label: t("Dashboard"), kind: t("Section"), run: () => _gotoTab("dashboard") },
+    { label: t("Sync pairs"), kind: t("Section"), run: () => _gotoTab("pairs") },
+    { label: t("Accounts"), kind: t("Section"), run: () => _gotoTab("accounts") },
+    { label: t("Drive"), kind: t("Section"), run: () => _gotoTab("drive") },
+    { label: t("Transfers"), kind: t("Section"), run: () => _gotoTab("transfers") },
+    { label: t("Recovery"), kind: t("Section"), run: () => _gotoTab("recovery") },
+    { label: t("Activity"), kind: t("Section"), run: () => _gotoTab("activity") },
+    { label: t("Settings"), kind: t("Section"), run: () => _gotoTab("settings") },
+    { label: t("Sync now"), kind: t("Action"), run: () => $("#syncNowBtn").click() },
+    { label: t("Switch language"), kind: t("Action"), run: () => $("#langBtn").click() },
+    { label: t("Add a sync pair"), kind: t("Action"), run: () => {
+        _gotoTab("pairs");
+        setTimeout(() => { const el = $("#pairLocal"); if (el) el.focus(); }, 80);
+      } },
+  ];
+  for (const p of state.pairs || []) {
+    const name = p.remote_path || p.local_path;
+    out.push({ label: `${t("Preview")} — ${name}`, kind: t("Pair"),
+               run: () => openPreview(p.id) });
+    out.push({ label: `${t("Conflicts")} — ${name}`, kind: t("Pair"),
+               run: () => openConflicts(p.id) });
+    out.push({ label: `${t("Edit pair")} #${p.id} — ${name}`, kind: t("Pair"),
+               run: () => { _gotoTab("pairs"); setTimeout(() => openEdit(p.id), 80); } });
+  }
+  return out;
+}
+
+function _renderPalette() {
+  const q = ($("#paletteInput").value || "").trim().toLowerCase();
+  const all = _paletteCommands();
+  _paletteItems = (q
+    ? all.filter((c) => (c.label + " " + c.kind).toLowerCase().includes(q))
+    : all).slice(0, 40);
+  if (_paletteIndex >= _paletteItems.length) _paletteIndex = 0;
+  $("#paletteList").innerHTML = _paletteItems.length
+    ? _paletteItems.map((c, i) => `<div class="palette-item${i === _paletteIndex ? " active" : ""}"
+        role="option" data-pi="${i}" aria-selected="${i === _paletteIndex}">
+        <span>${esc(c.label)}</span><span class="kind">${esc(c.kind)}</span></div>`).join("")
+    : `<p class="muted small">${esc(t("No matches."))}</p>`;
+  document.querySelectorAll("[data-pi]").forEach((el) =>
+    el.addEventListener("click", () => _runPalette(+el.dataset.pi)));
+}
+
+function _runPalette(i) {
+  const item = _paletteItems[i];
+  if (!item) return;
+  $("#paletteBackdrop").classList.add("hidden");
+  item.run();
+}
+
+async function openPalette() {
+  $("#paletteInput").value = "";
+  _paletteIndex = 0;
+  $("#paletteBackdrop").classList.remove("hidden");
+  $("#paletteInput").focus();
+  if (!(state.pairs || []).length) {
+    try { state.pairs = (await api("/api/pairs")).pairs || []; }
+    catch (e) { /* sections and actions still work */ }
+  }
+  _renderPalette();
+}
+$("#paletteBtn").addEventListener("click", openPalette);
+$("#paletteClose").addEventListener("click", () => $("#paletteBackdrop").classList.add("hidden"));
+$("#paletteBackdrop").addEventListener("click", (e) => {
+  if (e.target === $("#paletteBackdrop")) $("#paletteBackdrop").classList.add("hidden");
+});
+$("#paletteInput").addEventListener("input", () => { _paletteIndex = 0; _renderPalette(); });
+$("#paletteInput").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    _paletteIndex = Math.min(_paletteIndex + 1, _paletteItems.length - 1);
+    _renderPalette();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    _paletteIndex = Math.max(_paletteIndex - 1, 0);
+    _renderPalette();
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    _runPalette(_paletteIndex);
+  } else if (e.key === "Escape") {
+    $("#paletteBackdrop").classList.add("hidden");
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "k") {
+    e.preventDefault();
+    if ($("#paletteBackdrop").classList.contains("hidden")) openPalette();
+    else $("#paletteBackdrop").classList.add("hidden");
+  }
 });
 
 /* ---------- global actions ---------- */
@@ -2455,8 +2879,19 @@ function humanBytes(n) {
 /* ---------- boot ---------- */
 applyTheme();
 applyLang();
-loadAppearanceFromConfig();
+loadThemeManifest().finally(() => loadAppearanceFromConfig());
 loadDashboard();
+
+/* Deep links from the tray menu and bookmarks: /#recovery, /#pairs, … */
+function _applyHashTab() {
+  const name = (location.hash || "").replace(/^#/, "");
+  if (["dashboard", "pairs", "accounts", "drive", "transfers",
+       "recovery", "activity", "settings"].includes(name)) {
+    _gotoTab(name);
+  }
+}
+window.addEventListener("hashchange", _applyHashTab);
+setTimeout(_applyHashTab, 0);
 
 /* Keep the visible tab current. Transfers change fastest (1.5 s); status,
    recent activity and the activity log refresh on a calmer 4 s cadence.

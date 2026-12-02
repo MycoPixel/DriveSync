@@ -266,3 +266,63 @@ def test_unknown_keys_are_still_dropped(tmp_path, monkeypatch):
     monkeypatch.setenv("DRIVE_SYNC_HOME", str(tmp_path))
     update_config(not_a_setting=1)
     assert "not_a_setting" not in load_config()
+
+# ---- generated dashboard themes + custom accents -----------------------------
+def test_web_theme_css_covers_every_theme_and_system():
+    css = themes.web_theme_css()
+    for key in themes.THEMES:
+        assert f'data-theme="{key}"' in css, key
+    assert "prefers-color-scheme: dark" in css
+    for token in ("--bg", "--card", "--card-solid", "--accent",
+                  "--glass-panel", "--glass-toast", "color-scheme"):
+        assert token in css
+
+
+def test_manifest_matches_the_python_theme_list():
+    m = themes.manifest()
+    assert [t["key"] for t in m["themes"]] == list(themes.THEMES)
+    assert set(m["accent_names"]) == set(themes.ACCENTS)
+    assert m["system_accent"].startswith("#")
+    glass = {t["key"] for t in m["themes"] if t["glass"]}
+    assert {"glass-light", "glass-dark", "aurora-light", "aurora-dark"} <= glass
+
+
+def test_new_theme_pack_is_present_and_dark_flags_are_right():
+    for key in ("aurora-light", "aurora-dark", "nord-light", "nord-dark",
+                "catppuccin-latte", "catppuccin-mocha", "amoled",
+                "high-contrast", "paper"):
+        assert key in themes.THEMES
+        assert themes.build_css(key, "blue")
+    assert themes.is_dark("amoled") is True
+    assert themes.is_dark("high-contrast") is True
+    assert themes.is_dark("paper") is False
+    assert themes.is_dark("nord-light") is False
+
+
+def test_custom_and_system_accents_are_valid():
+    assert themes.valid_accent("blue")
+    assert themes.valid_accent("system")
+    assert themes.valid_accent("#12AbEf")
+    assert not themes.valid_accent("#12345")
+    assert not themes.valid_accent("chartreuse")
+
+    custom = themes.accent_palette("#00AA88", "dark")
+    assert custom["strong"].startswith("#")
+    assert custom["rgba"].startswith("rgba(")
+    css = themes.build_css("nord-dark", "#00AA88")
+    assert custom["strong"] in css
+    assert "${" not in css
+
+
+def test_system_accent_always_returns_a_hex_colour(monkeypatch):
+    # headless sandbox: no GNOME/KDE config -> the blue fallback
+    monkeypatch.setenv("XDG_CONFIG_HOME", "/nonexistent")
+    assert themes._HEX_RE.match(themes.system_accent())
+
+
+def test_glass_css_has_the_specular_rim_and_transition():
+    css = themes.build_css("glass-light", "blue")
+    assert "inset 0 1px 0 rgba(255,255,255,0.45)" in css
+    assert "transition:" in css
+    plain = themes.build_css("light", "blue")
+    assert "inset 0 1px 0 rgba(255,255,255,0.45)" not in plain

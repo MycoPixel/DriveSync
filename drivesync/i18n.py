@@ -36,6 +36,51 @@ _STRINGS = {
     "Folders": "Carpetas",
     "Drive": "Drive",
     "Activity": "Actividad",
+    "Recovery": "Recuperación",
+    "Held deletions": "Borrados retenidos",
+    "Local trash": "Papelera local",
+    "Previous versions": "Versiones anteriores",
+    "Drive trash": "Papelera de Drive",
+    "Decision history": "Historial de decisiones",
+    "Allow this pass": "Permitir esta pasada",
+    "Keep the files": "Conservar los archivos",
+    "Restore selected": "Restaurar selección",
+    "List versions": "Listar versiones",
+    "Restore selected version": "Restaurar versión seleccionada",
+    "Load Drive trash": "Cargar papelera de Drive",
+    "Restore selected from Drive trash": "Restaurar de la papelera de Drive",
+    "Nothing here deletes user data: restores copy or move files back, and a restore is itself undoable.":
+        "Nada de esto borra datos: restaurar copia o mueve los archivos de vuelta, y una restauración también se puede deshacer.",
+    "A sync pass that would delete more files than the safety limit holds them instead. Allow applies them once; Keep switches deletions off for that pair and leaves every file on both sides.":
+        "Una pasada que borraría más archivos que el límite de seguridad los retiene en su lugar. Permitir los aplica una vez; Conservar desactiva los borrados para ese par y deja cada archivo en ambos lados.",
+    "Files a sync pass removed locally are kept here first. Restore puts one back at its original path (a free sibling name is used when that path is occupied).":
+        "Los archivos que una pasada eliminó localmente se guardan aquí primero. Restaurar devuelve uno a su ruta original (se usa un nombre libre si esa ruta está ocupada).",
+    "Before an overwrite, the previous bytes are kept under the pair. Pick a pair, type a path relative to its local folder, then list and restore a version.":
+        "Antes de sobrescribir, los bytes anteriores se guardan bajo el par. Elige un par, escribe una ruta relativa a su carpeta local y luego lista y restaura una versión.",
+    "Drive's own trash is account-wide, not per pair. Loading it makes API calls; restoring untrashes the file and the next pass re-downloads it if it belongs to the selected pair.":
+        "La papelera de Drive es de toda la cuenta, no por par. Cargarla hace llamadas a la API; restaurar saca el archivo de la papelera y la próxima pasada lo descarga si pertenece al par elegido.",
+    "What protection fired and what you decided, newest first. Activity keeps the full pass log; this is the recovery-only audit trail.":
+        "Qué protección se activó y qué decidiste, lo más reciente primero. Actividad guarda el registro completo; esto es solo el historial de recuperación.",
+    "{held} held deletion(s) · {trash} file(s) in the local trash":
+        "{held} borrado(s) retenido(s) · {trash} archivo(s) en la papelera local",
+    "Pick a pair and type a file path first.":
+        "Elige un par y escribe una ruta de archivo primero.",
+    "No kept versions for that path.":
+        "No hay versiones guardadas para esa ruta.",
+    "Select a held deletion first.": "Selecciona un borrado retenido primero.",
+    "Select a file in the local trash first.":
+        "Selecciona un archivo de la papelera local primero.",
+    "Restored {path}{renamed}.": "Restaurado {path}{renamed}.",
+    "List and select a version first.":
+        "Lista y selecciona una versión primero.",
+    "Version restored; the next pass pushes it.":
+        "Versión restaurada; la próxima pasada la sube.",
+    "The Drive trash is empty.": "La papelera de Drive está vacía.",
+    "Load the Drive trash and select a file first.":
+        "Carga la papelera de Drive y selecciona un archivo primero.",
+    "Restored from Drive trash.": "Restaurado de la papelera de Drive.",
+    "Path relative to the local folder":
+        "Ruta relativa a la carpeta local",
     "Transfers": "Transferencias",
     "Status": "Estado",
     "Sync pair": "Par de sincronización",
@@ -73,6 +118,22 @@ _STRINGS = {
         "Usar el feed de cambios de Drive (apagado = relistar todo cada pasada)",
     "Convert Google Docs/Sheets/Slides to Office files":
         "Convertir Docs/Sheets/Slides de Google a archivos Office",
+    "Power": "Energía",
+    "On battery, automatic passes can wait or run slower. Idle-only waits until the desktop has had no input for a while. Manual syncs always run.":
+        "Con batería, las pasadas automáticas pueden esperar o ir más lentas. Solo inactivo espera a que el escritorio no reciba entrada durante un tiempo. Las sincronizaciones manuales siempre se ejecutan.",
+    "Respect battery power": "Respetar la batería",
+    "On battery power": "Con batería",
+    "Battery throttle cap (KB/s; 0 = no cap)":
+        "Tope con batería (KB/s; 0 = sin tope)",
+    "Sync only while the desktop is idle":
+        "Sincronizar solo con el escritorio inactivo",
+    "Idle for at least (seconds)": "Inactivo durante al menos (segundos)",
+    "Sync hooks": "Comandos de sincronización",
+    "Optional shell commands run once per pass. They run with your user's permissions, so treat them like a crontab entry.":
+        "Comandos de shell opcionales, una vez por pasada. Se ejecutan con los permisos de tu usuario, así que trátalos como una entrada de crontab.",
+    "Pre-sync command": "Comando previo",
+    "Post-sync command": "Comando posterior",
+    "Hook timeout (seconds)": "Tiempo límite (segundos)",
     "Ignore patterns (one per line, glob style)":
         "Patrones a ignorar (uno por línea, estilo glob)",
     "Sync schedule": "Horario de sincronización",
@@ -601,6 +662,15 @@ _STRINGS = {
     "Theme: glass dark": "Cristal líquido oscuro",
     "Theme: graphite light": "Grafito claro",
     "Theme: graphite dark": "Grafito oscuro",
+    "Theme: aurora light": "Aurora claro",
+    "Theme: aurora dark": "Aurora oscuro",
+    "Theme: nord light": "Nord claro",
+    "Theme: nord dark": "Nord oscuro",
+    "Theme: catppuccin latte": "Catppuccin Latte",
+    "Theme: catppuccin mocha": "Catppuccin Mocha",
+    "Theme: amoled": "AMOLED",
+    "Theme: high contrast": "Alto contraste",
+    "Theme: paper": "Papel",
     "tooltip theme light": "Paleta clara original de la app",
     "tooltip theme dark": "Paleta oscura; los controles nativos la siguen",
     "tooltip theme system": "Sigue la preferencia clara/oscura del "
@@ -609,11 +679,32 @@ _STRINGS = {
     "claro",
     "tooltip theme glass dark": "Paneles translúcidos sobre un degradado "
     "profundo",
+    "tooltip theme aurora light": "Cristal líquido sobre una aurora clara",
+    "tooltip theme aurora dark": "Cristal líquido sobre una aurora profunda",
     "tooltip theme graphite light": "Grises casi monocromos, bordes finos",
     "tooltip theme graphite dark": "Carbón casi monocromo, bordes finos",
+    "tooltip theme nord light": "La paleta Nord, clara y fría",
+    "tooltip theme nord dark": "La paleta Nord, oscura y fría",
+    "tooltip theme catppuccin latte": "Catppuccin Latte, suave y claro",
+    "tooltip theme catppuccin mocha": "Catppuccin Mocha, oscuro y cálido",
+    "tooltip theme amoled": "Negro puro para pantallas OLED",
+    "tooltip theme high contrast": "Máximo contraste para accesibilidad",
+    "tooltip theme paper": "Tono papel cálido, con poco azul",
     "Button & highlight color": "Color de botones y resaltado",
     "tooltip accent": "Tiñe los botones de acción, el borde de los campos "
     "enfocados, la pestaña activa y la selección de las listas",
+    "Match desktop accent": "Usar el color del escritorio",
+    "tooltip accent system": "Lee el color de acento de GNOME o KDE y lo "
+    "usa en toda la app",
+    "Custom accent color": "Color de acento personalizado",
+    "tooltip accent custom": "Elige cualquier color; la app deriva los "
+    "tonos claros y oscuros",
+    "Glass intensity": "Intensidad del cristal",
+    "Off": "No",
+    "Soft": "Suave",
+    "Strong": "Intensa",
+    "tooltip glass intensity": "Cuánto desenfoque y brillo usan los temas "
+    "de cristal",
     "Language / Idioma": "Idioma / Language",
     "tooltip language": "Cambia la interfaz entre español e inglés al "
     "instante",
