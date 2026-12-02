@@ -4,5 +4,5 @@ Two-way sync between local folders and Google Drive, with a local web
 dashboard and a background worker. Original implementation, MIT licensed.
 """
 
-__version__ = "0.9.0"
+__version__ = "0.9.1"
 APP_NAME = "DriveSync"

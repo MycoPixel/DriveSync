@@ -113,8 +113,8 @@ From a package (recommended — no terminal needed beyond the install command,
 and the software center can do even that):
 
 ```bash
-sudo apt install ./drivesync_0.9.0-1_all.deb      # Debian/Ubuntu/Mint
-sudo dnf install ./drivesync-0.9.0-1.noarch.rpm   # Fedora/RHEL/openSUSE
+sudo apt install ./drivesync_0.9.1-1_all.deb      # Debian/Ubuntu/Mint
+sudo dnf install ./drivesync-0.9.1-1.noarch.rpm   # Fedora/RHEL/openSUSE
 ```
 
 Packages install the app user-locally (`~/.local/share/drivesync`, venv

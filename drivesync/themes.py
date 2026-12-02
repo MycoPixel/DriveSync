@@ -142,7 +142,8 @@ button.swatch-pink   { background-color: #C2185B; }
 button.swatch-orange { background-color: #E65100; }
 button.swatch-red    { background-color: #B3261E; }
 button.swatch-system { background-image: linear-gradient(135deg,
-  #0B57D0 0 25%, #00796B 25% 50%, #C2185B 50% 75%, #E65100 75% 100%); }
+  #0B57D0 0%, #0B57D0 25%, #00796B 25%, #00796B 50%,
+  #C2185B 50%, #C2185B 75%, #E65100 75%, #E65100 100%); }
 button.swatch.selected {
   border: 2px solid #FFFFFF;
   box-shadow: 0 0 0 2px rgba(0,0,0,0.45);
@@ -688,7 +689,8 @@ _PALETTES = {
 # one template for every theme: tokens (${name}) are replaced per palette
 _CSS_TEMPLATE = """
 window { ${win_bg} color: ${text}; }
-headerbar { ${headerbar_bg} border: none; box-shadow: none; }
+headerbar { ${headerbar_bg} background-image: none; border: none;
+  box-shadow: none; }
 /* .title/.subtitle are style classes on the headerbar's labels, not
    pseudo-classes: GTK3's parser aborts on `headerbar:subtitle`
    ("Invalid name of pseudo-class") and the window never opens */
@@ -701,7 +703,7 @@ headerbar .subtitle { color: ${subtitle}; font-size: 88%; }
 button {
   border-radius: 100px; padding: 6px 20px;
   background-color: ${btn_bg}; color: ${btn_text};
-  border: none; text-shadow: none; box-shadow: none;
+  background-image: none; border: none; text-shadow: none; box-shadow: none;
 }
 button:hover { background-color: ${btn_hover}; }
 button:active { background-color: ${btn_active}; }
@@ -711,41 +713,46 @@ button.destructive-action { background-color: ${danger}; color: #FFFFFF; }
 button.destructive-action:hover { background-color: ${danger_hover}; }
 entry {
   border-radius: 12px; padding: 8px 12px;
-  background-color: ${entry_bg}; border: 1px solid ${entry_border};
+  background-color: ${entry_bg}; background-image: none;
+  border: 1px solid ${entry_border};
   box-shadow: none; color: ${text};
 }
 entry:focus { border: 1px solid ${a_strong}; }
 combobox button.combo {
   border-radius: 12px; padding: 6px 12px;
-  background-color: ${entry_bg}; border: 1px solid ${entry_border};
+  background-color: ${entry_bg}; background-image: none;
+  border: 1px solid ${entry_border};
   box-shadow: none; color: ${text};
 }
-switch { background-color: ${btn_bg}; }
-switch:checked { background-color: ${a_strong}; }
+switch { background-color: ${btn_bg}; background-image: none; }
+switch:checked { background-color: ${a_strong}; background-image: none; }
 notebook header { background: transparent; border: none; box-shadow: none; }
 notebook header tabs { background: transparent; }
 notebook tab {
   border-radius: 100px; padding: 4px 18px; margin: 0 4px;
-  background-color: transparent; color: ${muted};
+  background-color: transparent; background-image: none; color: ${muted};
   border: none; box-shadow: none; font-weight: 500;
 }
 notebook tab:hover { background-color: ${tab_hover}; }
 notebook tab:checked { background-color: ${sel_bg}; color: ${sel_ink}; }
 notebook stack { background: transparent; border: none; }
-treeview { background-color: ${tv_bg}; color: ${text}; }
+treeview { background-color: ${tv_bg}; background-image: none;
+  color: ${text}; }
 treeview:hover { background-color: ${tree_hover}; }
 /* explicit selection styling: without it some system themes leave the
    selected row looking identical to the rest of the list. The .view class
    is required to out-specify Adwaita's `.view:selected` rule (a plain
    `treeview:selected` loses the cascade and the default blue shows). */
-treeview.view:selected { background-color: ${sel_bg}; color: ${sel_ink}; }
+treeview.view:selected { background-color: ${sel_bg};
+  background-image: none; color: ${sel_ink}; }
 treeview.view:selected:backdrop { background-color: ${sel_backdrop_bg};
   color: ${sel_backdrop_ink}; }
 label.drive-prog { color: ${muted}; font-size: 95%; }
 label.drive-prog.ok { color: ${ok}; }
 label.drive-prog.err { color: ${danger}; }
 treeview header button {
-  background-color: ${header_btn_bg}; border: none; box-shadow: none;
+  background-color: ${header_btn_bg}; background-image: none;
+  border: none; box-shadow: none;
   border-radius: 10px; padding: 4px 8px;
   font-weight: 600; color: ${muted}; text-shadow: none;
 }

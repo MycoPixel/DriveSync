@@ -48,6 +48,17 @@
   <icon type="theme">drivesync</icon>
   <icon type="stock">drivesync</icon>
   <releases>
+    <release version="0.9.1" date="2026-12-01">
+      <description>
+        <p>
+          Fixes the desktop appearance page: a gradient declaration that GTK 3
+          rejected caused the whole generated style sheet to be discarded, so
+          themes and accent colors did nothing. Buttons and selection
+          highlights now also clear the system theme's background gradient, so
+          the chosen palette and accent are visible.
+        </p>
+      </description>
+    </release>
     <release version="0.9.0" date="2026-12-01">
       <description>
         <p>

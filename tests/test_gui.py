@@ -56,6 +56,52 @@ def test_activity_rows_fit_liststore_columns(tmp_path):
     store.close()
 
 
+def test_suggested_action_button_uses_the_accent_colour():
+    """Adwaita paints buttons with a background-image gradient, which hides a
+    plain background-color override.  Render a real button and prove the
+    accent wins, so themes and accent switches are visible on the desktop."""
+    gi = pytest.importorskip("gi")
+    gi.require_version("Gtk", "3.0")
+    cairo = pytest.importorskip("cairo")
+    from gi.repository import Gtk, Gdk
+
+    from drivesync import themes
+
+    if not Gtk.init_check([])[0] or Gdk.Screen.get_default() is None:
+        pytest.skip("no display")
+    screen = Gdk.Screen.get_default()
+    provider = Gtk.CssProvider()
+    provider.load_from_data(
+        themes.build_css("light", "purple").encode("utf-8"))
+    Gtk.StyleContext.add_provider_for_screen(
+        screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    window = None
+    try:
+        window = Gtk.OffscreenWindow()
+        button = Gtk.Button(label="Sync now")
+        button.get_style_context().add_class("suggested-action")
+        window.add(button)
+        window.show_all()
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 20, 20)
+        ctx = cairo.Context(surface)
+        ctx.set_source_rgb(1, 1, 1)
+        ctx.paint()
+        Gtk.render_background(button.get_style_context(), ctx, 0, 0, 20, 20)
+        surface.flush()
+        data = bytes(surface.get_data())
+        offset = 10 * surface.get_stride() + 10 * 4
+        blue, green, red, _alpha = data[offset:offset + 4]
+        got = "#%02x%02x%02x" % (red, green, blue)
+        expected = themes.accent_palette("purple", "light")["strong"].lower()
+        assert got == expected
+    finally:
+        if window is not None:
+            window.destroy()
+        Gtk.StyleContext.remove_provider_for_screen(screen, provider)
+
+
 def test_pair_last_sync_text_formats_status(tmp_path):
     """The Folders tab 'Last sync' cell: ok/error/never, relative time."""
     pytest.importorskip("gi")               # gui module imports gi at load

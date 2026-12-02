@@ -5,6 +5,20 @@ Older entries below 0.2.1 are summarized from the git history.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-01
+
+### Fixed
+- **Desktop themes and accent colors apply again.** The Options page loaded a
+  GTK style sheet that GTK 3 rejected on one gradient declaration; a rejected
+  sheet is discarded as a whole, so switching themes did nothing and buttons
+  kept the system colors. The swatch gradient is now plain GTK 3 syntax.
+- Buttons, tabs, switches, entries, headers and selected rows clear the
+  system theme's `background-image` gradient, which otherwise painted over
+  the palette and hid the accent tint.
+- New regression tests parse the generated GTK CSS for every theme and glass
+  intensity, and render a real suggested-action button to prove the accent
+  color wins.
+
 ## [0.9.0] - 2026-12-01
 
 The appearance and recovery release. DriveSync gains a real theme engine with

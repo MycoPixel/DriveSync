@@ -6,7 +6,7 @@
 # The package mirrors the .deb layout: python code in a private directory,
 # launcher in /usr/bin, menu launcher, icon and a systemd user unit.
 Name:           drivesync
-Version:        0.9.0
+Version:        0.9.1
 # No distro release suffix: this is a noarch, pure-python package and a
 # host-specific tag made the artifact name differ per build machine for no
 # benefit. Keep release/name stable everywhere.
@@ -177,6 +177,12 @@ EOF
 %{_userunitdir}/drivesync.service
 
 %changelog
+* %{chlogdate} MycoPixel (DriveSync contributors) <drivesync@localhost> - 0.9.1-1
+- Fix the desktop theme sheet being rejected by GTK 3 (multi-position
+  gradient in the accent swatch), which left themes and accents unstyled
+- Clear the system theme's background-image on buttons, tabs, switches,
+  entries, headers and selected rows so the palette and accent show
+
 * %{chlogdate} MycoPixel (DriveSync contributors) <drivesync@localhost> - 0.9.0-1
 - Sixteen themes and a generated theme sheet, liquid-glass styles with Off/
   Soft/Strong intensity, custom and desktop-derived accents

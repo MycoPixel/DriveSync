@@ -22,6 +22,25 @@ def test_every_theme_builds_full_css(theme):
     assert themes.is_dark(theme) == expected
 
 
+def test_gtk_parses_the_css_for_every_theme_and_intensity():
+    """A rejected sheet leaves the whole app unstyled, so prove GTK accepts it.
+
+    GTK 3 silently loses every rule when one declaration fails to parse (a
+    multi-position gradient stopped the swatches from loading), which made
+    theme and accent changes appear to do nothing.
+    """
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk
+    except (ImportError, ValueError):
+        pytest.skip("GTK 3 not available")
+    for theme in themes.THEMES:
+        for intensity in ("off", "soft", "strong"):
+            css = themes.build_css(theme, "blue", intensity)
+            Gtk.CssProvider().load_from_data(css.encode("utf-8"))
+
+
 def test_accent_colors_flow_into_the_css():
     # split off the theme-independent swatch chips: every accent hex appears
     # there by design, so assertions target the themed body only
