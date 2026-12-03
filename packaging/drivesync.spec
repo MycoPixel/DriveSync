@@ -6,7 +6,7 @@
 # The package mirrors the .deb layout: python code in a private directory,
 # launcher in /usr/bin, menu launcher, icon and a systemd user unit.
 Name:           drivesync
-Version:        0.9.1
+Version:        0.10.0
 # No distro release suffix: this is a noarch, pure-python package and a
 # host-specific tag made the artifact name differ per build machine for no
 # benefit. Keep release/name stable everywhere.
@@ -177,6 +177,12 @@ EOF
 %{_userunitdir}/drivesync.service
 
 %changelog
+* %{chlogdate} MycoPixel (DriveSync contributors) <drivesync@localhost> - 0.10.0-1
+- Update checking against GitHub Releases: `drivesync update`, dashboard
+  About card and desktop About button, cached and opt-out
+- OAuth client credentials survive updates: private credentials.json backup
+  and restoration from an authorized account's token
+
 * %{chlogdate} MycoPixel (DriveSync contributors) <drivesync@localhost> - 0.9.1-1
 - Fix the desktop theme sheet being rejected by GTK 3 (multi-position
   gradient in the accent swatch), which left themes and accents unstyled

@@ -14,7 +14,7 @@ import os
 import stat
 from pathlib import Path
 
-from .config import app_dir, config_path, db_path
+from .config import app_dir, config_path, credentials_path, db_path
 
 
 def is_data_dir(path):
@@ -121,7 +121,9 @@ def audit(store=None, cfg=None):
         f"{data} mode {oct(data_mode) if data_mode is not None else 'missing'}",
         (lambda: os.chmod(data, 0o700)) if data_mode is not None else None)
 
-    for label, path in (("config", config_path()), ("state database", db_path())):
+    for label, path in (("config", config_path()),
+                        ("OAuth client backup", credentials_path()),
+                        ("state database", db_path())):
         if not os.path.exists(path):
             add(f"{label} private", True, "not created yet")
             continue

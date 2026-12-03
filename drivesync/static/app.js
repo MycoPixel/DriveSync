@@ -298,6 +298,15 @@ const ES = {
     'Sincronizar cambios locales al instante <span class="muted">(necesita watchdog)</span>',
   "set.incremental": 'Use the Drive changes feed <span class="muted">(incremental scan; off = full relist every pass)</span>|' +
     'Usar el feed de cambios de Drive <span class="muted">(escaneo incremental; apagado = relistar todo cada ciclo)</span>',
+  "set.updatecheck": 'Check GitHub for new releases <span class="muted">(only the public release version is fetched; nothing about your files or account is sent)</span>|' +
+    'Buscar nuevas versiones en GitHub <span class="muted">(solo se consulta la versión pública; no se envía nada sobre tus archivos ni tu cuenta)</span>',
+  "set.updatehours": 'Update check interval <span class="muted">(hours; the result is cached, 1–168)</span>|' +
+    'Intervalo de búsqueda de actualizaciones <span class="muted">(horas; el resultado se guarda en caché, 1–168)</span>',
+  "Check for updates": "Buscar actualizaciones",
+  "Open releases page": "Abrir página de versiones",
+  "Checking for updates…": "Buscando actualizaciones…",
+  "Check GitHub for the latest release.": "Busca la última versión en GitHub.",
+  "Could not check for updates: {err}": "No se pudieron buscar actualizaciones: {err}",
   "set.convert": 'Convert Google Docs/Sheets/Slides to Office files <span class="muted">(Docs → .docx, Sheets → .xlsx, Slides → .pptx, Drawings → .png)</span>|' +
     'Convertir Docs/Sheets/Slides de Google a archivos Office <span class="muted">(Docs → .docx, Sheets → .xlsx, Slides → .pptx, Drawings → .png)</span>',
   "set.battery": 'Respect battery power <span class="muted">(defer or throttle automatic passes while on battery; manual syncs always run)</span>|' +
@@ -2645,6 +2654,29 @@ $("#eventBackdrop").addEventListener("click", (e) => {
 
 /* ---------- settings ---------- */
 let _resumableLoaded = null;
+async function loadUpdateStatus(force = false) {
+  const text = $("#updateText"), btn = $("#checkUpdates"), link = $("#openRelease");
+  if (!text || !btn) return;
+  btn.disabled = true;
+  if (force) text.textContent = t("Checking for updates…");
+  try {
+    const res = await api(`/api/update${force ? "?refresh=1" : "?cached=1"}`);
+    const u = res.update;
+    if (!u) {
+      text.textContent = t("Check GitHub for the latest release.");
+    } else {
+      text.textContent = res.summary || t("Check GitHub for the latest release.");
+      if (link && u.url) link.href = u.url;
+    }
+  } catch (err) {
+    text.textContent = t("Could not check for updates: {err}",
+      { err: friendlyError(err.message) });
+  } finally {
+    btn.disabled = false;
+  }
+}
+$("#checkUpdates")?.addEventListener("click", () => loadUpdateStatus(true));
+
 async function loadSettings() {
   try {
     const { settings } = await api("/api/settings");
@@ -2687,6 +2719,8 @@ async function loadSettings() {
       $("#authScope").value = settings.drive_scope || "full";
     }
     $("#setIncremental").checked = settings.incremental_scan !== false;
+    $("#setUpdateCheck").checked = settings.update_check_enabled !== false;
+    $("#setUpdateHours").value = settings.update_check_interval_hours ?? 24;
     $("#setConvertDocs").checked = settings.convert_google_docs !== false;
     const st = await api("/api/status");
     $("#version").textContent = "v" + st.version;
@@ -2695,6 +2729,7 @@ async function loadSettings() {
     $("#aboutText").textContent =
       `DriveSync ${T("— local dashboard port {port}. Data lives in {db}.",
         { port: settings.server_port, db: st.db })}`;
+    loadUpdateStatus(false);
   } catch (e) { /* ignore */ }
 }
 $("#settingsForm").addEventListener("submit", async (e) => {
@@ -2733,6 +2768,8 @@ $("#settingsForm").addEventListener("submit", async (e) => {
         watch_enabled: $("#setWatch").checked,
         keyring_tokens: $("#setKeyring").checked,
         incremental_scan: $("#setIncremental").checked,
+        update_check_enabled: $("#setUpdateCheck").checked,
+        update_check_interval_hours: +$("#setUpdateHours").value,
         convert_google_docs: $("#setConvertDocs").checked,
         ignore_patterns: $("#setIgnores").value.split("\n").map((s) => s.trim()).filter(Boolean),
         pre_sync_hook: $("#setPreHook").value,

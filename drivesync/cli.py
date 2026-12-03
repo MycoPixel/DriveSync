@@ -8,6 +8,7 @@
   drivesync sync            run one sync pass now (optionally one pair; --full
                             rehashes files saved with an unchanged mtime)
   drivesync status          show accounts, pairs and recent activity
+  drivesync update          check GitHub for a newer release
   drivesync conflicts       list / resolve conflict copies from the terminal
   drivesync recovery        deletion holds, trash, versions, history
   drivesync config          get / set / export / import settings
@@ -17,6 +18,7 @@
 """
 
 import argparse
+import json
 import os
 import sys
 import threading
@@ -697,6 +699,29 @@ def cmd_status(args):
     store.close()
 
 
+def cmd_update(args):
+    """Report the latest GitHub release (cached for a day by default)."""
+    from . import updates
+
+    result = updates.check(force=args.force)
+    if args.json:
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return
+    print(updates.summary(result))
+    if result.get("latest"):
+        checked = updates.checked_at_text(result)
+        print(f"  latest: {result['latest']}"
+              + (f"  (checked {checked})" if checked else ""))
+    if result.get("update_available"):
+        print(f"  download: {result.get('url')}")
+        names = [a.get("name") for a in result.get("assets") or []
+                 if a.get("name")]
+        if names:
+            print("  packages: " + ", ".join(names))
+    elif result.get("ok") and result.get("url"):
+        print(f"  releases: {result.get('url')}")
+
+
 def cmd_config(args):
     if args.action in ("export", "import"):
         from .portable import export_settings, import_settings
@@ -743,12 +768,14 @@ def cmd_config(args):
                 key, "\n  ".join(sorted(DEFAULT_CONFIG))))
         try:
             if key in ("sync_interval", "bandwidth_limit_kb",
-                       "bandwidth_limit_kb_peak"):
+                       "bandwidth_limit_kb_peak",
+                       "update_check_interval_hours"):
                 value = int(value)
             if key == "ignore_patterns":
                 value = [v.strip() for v in value.split(",") if v.strip()]
             if key in ("tray_enabled", "convert_google_docs",
-                       "incremental_scan", "watch_enabled"):
+                       "incremental_scan", "watch_enabled",
+                       "update_check_enabled"):
                 value = value.strip().lower() in ("1", "true", "yes", "on")
             cfg = update_config(**{key: value})
         except ValueError as exc:
@@ -1036,6 +1063,13 @@ def build_parser():
     s = sub.add_parser("status", help="show summary")
     s.set_defaults(fn=cmd_status)
 
+    s = sub.add_parser("update", help="check GitHub for a newer release")
+    s.add_argument("--force", action="store_true",
+                   help="ignore the cached result and check now")
+    s.add_argument("--json", action="store_true",
+                   help="print the raw result as JSON")
+    s.set_defaults(fn=cmd_update)
+
     s = sub.add_parser("config", help="get/set/export/import settings")
     s.add_argument("action", choices=["get", "set", "export", "import"])
     s.add_argument("key_value", nargs="?",
@@ -1068,6 +1102,7 @@ def _getting_started():
     print("  drivesync auth      connect a Google account from the terminal")
     print("  drivesync serve     headless: dashboard + background worker")
     print("  drivesync doctor    check this installation")
+    print("  drivesync update    check for a newer release")
     print("\nAll commands: drivesync --help")
 
 

@@ -94,3 +94,62 @@ def test_glass_intensity_is_validated():
         == "strong"
     with pytest.raises(ValueError):
         config.update_config(glass_intensity="maximum")
+
+
+# ---- credentials survive a data-dir cleanup / update ----------------------
+
+def test_oauth_client_has_a_private_backup_beside_config():
+    config.update_config(client_id="cid", client_secret="csec")
+    creds = config.credentials_path()
+    assert creds.exists()
+    assert creds.stat().st_mode & 0o777 == 0o600
+    assert json.loads(creds.read_text()) == {
+        "client_id": "cid", "client_secret": "csec"}
+
+
+def test_missing_config_is_restored_from_the_credentials_backup():
+    config.update_config(client_id="cid", client_secret="csec")
+    config.config_path().unlink()
+    cfg = config.load_config()
+    assert cfg["client_id"] == "cid"
+    assert cfg["client_secret"] == "csec"
+
+
+def test_a_partial_save_keeps_the_other_backed_up_field():
+    config.update_config(client_id="cid", client_secret="csec")
+    config.update_config(client_id="new-id")
+    backup = json.loads(config.credentials_path().read_text())
+    assert backup["client_id"] == "new-id"
+    assert backup["client_secret"] == "csec"
+
+
+def test_clearing_both_credentials_removes_the_backup():
+    config.update_config(client_id="cid", client_secret="csec")
+    config.update_config(client_id="", client_secret="")
+    assert not config.credentials_path().exists()
+
+
+def test_client_is_restored_from_an_authorized_account():
+    from drivesync.auth import restore_client_credentials
+    from drivesync.db import Store
+
+    store = Store(config.db_path())
+    try:
+        store.add_account("me@example.com", {
+            "access_token": "a", "refresh_token": "r",
+            "client_id": "token-id", "client_secret": "token-secret",
+        })
+        cfg = restore_client_credentials(store, config.load_config())
+        assert cfg["client_id"] == "token-id"
+        assert cfg["client_secret"] == "token-secret"
+        assert config.load_config()["client_id"] == "token-id"
+    finally:
+        store.close()
+
+
+def test_loading_an_older_config_creates_the_backup():
+    """Upgrading keeps creds that only lived in config.json before 0.10."""
+    config.update_config(client_id="cid", client_secret="csec")
+    config.credentials_path().unlink()
+    assert config.load_config()["client_id"] == "cid"
+    assert config.credentials_path().exists()

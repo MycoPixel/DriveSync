@@ -914,3 +914,37 @@ def test_pwa_manifest_and_service_worker_are_served(client):
     sw = c.get("/sw.js")
     assert sw.status_code == 200
     assert "drivesync-shell" in sw.get_data(as_text=True)
+
+
+# ---- update check endpoint ----------------------------------------------
+def test_update_endpoint_reports_the_latest_release(client, monkeypatch):
+    from drivesync import updates
+    monkeypatch.setattr(updates, "check", lambda force=False: {
+        "ok": True, "enabled": True, "current": "0.9.1", "latest": "9.9.9",
+        "update_available": True, "url": "https://example.test/release",
+        "name": "DriveSync 9.9.9", "published_at": None, "notes": "",
+        "checked_at": 1, "cached": False, "stale": False, "assets": [],
+        "error": None})
+    c, _ = client
+    data = c.get("/api/update").get_json()
+    assert data["ok"] is True
+    assert data["update"]["latest"] == "9.9.9"
+    assert "9.9.9 is available" in data["summary"]
+
+
+def test_update_endpoint_cached_mode_never_fetches(client, monkeypatch):
+    from drivesync import updates
+    monkeypatch.setattr(updates, "cached_result", lambda: None)
+    monkeypatch.setattr(updates, "check",
+                        lambda *a, **k: (_ for _ in ()).throw(
+                            AssertionError("must not fetch")))
+    c, _ = client
+    data = c.get("/api/update?cached=1").get_json()
+    assert data == {"ok": True, "update": None, "summary": "",
+                    "checked_at": ""}
+
+
+def test_about_card_exposes_update_check(client):
+    c, _ = client
+    html = c.get("/").get_data(as_text=True)
+    assert 'id="checkUpdates"' in html and 'id="updateText"' in html

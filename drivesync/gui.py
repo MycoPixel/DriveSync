@@ -44,10 +44,12 @@ from . import notify  # noqa: E402
 from . import present  # noqa: E402
 from . import recovery  # noqa: E402
 from . import themes  # noqa: E402
+from . import updates  # noqa: E402
 
 from . import __version__  # noqa: E402
 from .auth import (AuthCancelled, access_token_persisting,  # noqa: E402
-                   interactive_auth, revoke_token, token_from_json, whoami)
+                   interactive_auth, restore_client_credentials, revoke_token,
+                   token_from_json, whoami)
 from .config import app_dir, load_config, update_config  # noqa: E402
 from .db import Store, parse_include_patterns, to_local  # noqa: E402
 from .drive import (Drive, FOLDER_MIME, breadcrumbs, file_category,
@@ -287,6 +289,13 @@ class DesktopApp:
     def __init__(self):
         self.store = Store(app_dir() / "state.db")
         self.cfg = load_config()
+        # A data dir cleaned by an old installer can be missing config.json
+        # while state.db still holds a valid token: recover the OAuth client
+        # from that account instead of asking the user to paste it again.
+        try:
+            self.cfg = restore_client_credentials(self.store, self.cfg)
+        except Exception:
+            pass
         try:
             self.store.configure_keyring(self.cfg.get("keyring_tokens", False))
         except Exception:
@@ -1432,6 +1441,29 @@ class DesktopApp:
             "Convert Google Docs/Sheets/Slides to Office files")
         box.pack_start(self.chk_convert, False, False, 0)
 
+        self.chk_update = Gtk.CheckButton(
+            label=i18n.t("Check GitHub for new releases"))
+        self._reg(self.chk_update, "set_label",
+                  "Check GitHub for new releases")
+        self.chk_update.set_active(
+            bool(self.cfg.get("update_check_enabled", True)))
+        self.chk_update.connect("toggled", self._on_advanced_changed)
+        self._reg_accessible(self.chk_update,
+                             "Check GitHub for new releases")
+        box.pack_start(self.chk_update, False, False, 0)
+        upd = Gtk.Grid(column_spacing=12, row_spacing=6)
+        self.sp_update_hours = Gtk.SpinButton.new_with_range(1, 168, 1)
+        self.sp_update_hours.set_value(min(168, max(1, _cfg_int(
+            self.cfg, "update_check_interval_hours", 24))))
+        self.sp_update_hours.connect("value-changed",
+                                     self._on_advanced_changed)
+        upd.attach(self._tr_label("Update check interval (hours)",
+                                  xalign=0), 0, 0, 1, 1)
+        upd.attach(self.sp_update_hours, 1, 0, 1, 1)
+        self._reg_accessible(self.sp_update_hours,
+                             "Update check interval (hours)")
+        box.pack_start(upd, False, False, 0)
+
         box.pack_start(self._tr_label("Sync hooks", xalign=0,
                                       halign=Gtk.Align.START), False, False, 0)
         box.pack_start(self._tr_dim(
@@ -1626,6 +1658,24 @@ class DesktopApp:
         box.pack_start(self._dim_label(
             i18n.T("Data folder: {dir}", dir=app_dir())), False, False, 0)
 
+        # --- updates ------------------------------------------------------
+        self.lbl_update = Gtk.Label(xalign=0)
+        self.lbl_update.set_line_wrap(True)
+        self.lbl_update.get_style_context().add_class("hint")
+        box.pack_start(self.lbl_update, False, False, 0)
+        upd_row = Gtk.Box(spacing=8)
+        self.btn_check_update = self._tr_button("Check for updates")
+        self.btn_check_update.connect("clicked", self._on_check_updates)
+        upd_row.pack_start(self.btn_check_update, False, False, 0)
+        self.btn_open_release = Gtk.LinkButton.new_with_label(
+            updates.RELEASES_URL, i18n.t("Open releases page"))
+        self._reg(self.btn_open_release, "set_label", "Open releases page")
+        upd_row.pack_start(self.btn_open_release, False, False, 0)
+        box.pack_start(upd_row, False, False, 0)
+        self.lbl_update.set_text(i18n.t(
+            "Check GitHub for the latest release (uses the network)."))
+        self._start_update_check()
+
         # --- keyboard shortcuts -------------------------------------------
         box.pack_start(self._tr_label("Keyboard shortcuts", xalign=0,
                                       halign=Gtk.Align.START), False, False, 0)
@@ -1644,6 +1694,36 @@ class DesktopApp:
                            True, True, 0)
             box.pack_start(row, False, False, 0)
         return _scrollable(box)
+
+    def _start_update_check(self, force=False):
+        if not force:
+            cached = updates.cached_result()
+            if cached is None:
+                return
+            self._show_update_result(cached)
+            return
+
+        def work():
+            try:
+                result = updates.check(force=force)
+            except Exception as exc:          # never let a check crash the UI
+                result = {"ok": False, "error": str(exc)}
+            GLib.idle_add(self._show_update_result, result)
+
+        self.btn_check_update.set_sensitive(False)
+        threading.Thread(target=work, daemon=True,
+                         name="drivesync-update-check").start()
+
+    def _on_check_updates(self, _btn):
+        self.lbl_update.set_text(i18n.t("Checking for updates…"))
+        self._start_update_check(force=True)
+
+    def _show_update_result(self, result):
+        self.lbl_update.set_text(updates.summary(result))
+        url = result.get("url") or updates.RELEASES_URL
+        self.btn_open_release.set_uri(url)
+        self.btn_check_update.set_sensitive(True)
+        return False
 
     def _sync_theme_buttons(self):
         """Reflect the configured theme without re-triggering toggles."""
@@ -1917,6 +1997,9 @@ class DesktopApp:
                 watch_enabled=bool(self.chk_watch.get_active()),
                 keyring_tokens=bool(self.chk_keyring.get_active()),
                 incremental_scan=bool(self.chk_incremental.get_active()),
+                update_check_enabled=bool(self.chk_update.get_active()),
+                update_check_interval_hours=int(
+                    self.sp_update_hours.get_value()),
                 convert_google_docs=bool(self.chk_convert.get_active()),
                 ignore_patterns=patterns)
             self.store.configure_keyring(

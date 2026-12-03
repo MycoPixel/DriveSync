@@ -528,6 +528,14 @@
           <span data-i18n-html="set.incremental">Use the Drive changes feed <span class="muted">(incremental scan; off = full relist every pass)</span></span>
         </label>
         <label class="check">
+          <input id="setUpdateCheck" type="checkbox">
+          <span data-i18n-html="set.updatecheck">Check GitHub for new releases <span class="muted">(only the public release version is fetched; nothing about your files or account is sent)</span></span>
+        </label>
+        <label>
+          <span data-i18n-html="set.updatehours">Update check interval <span class="muted">(hours; the result is cached, 1–168)</span></span>
+          <input id="setUpdateHours" type="number" min="1" max="168">
+        </label>
+        <label class="check">
           <input id="setConvertDocs" type="checkbox">
           <span data-i18n-html="set.convert">Convert Google Docs/Sheets/Slides to Office files <span class="muted">(Docs → .docx, Sheets → .xlsx, Slides → .pptx, Drawings → .png)</span></span>
         </label>
@@ -556,6 +564,11 @@
     <div class="card">
       <h3 data-i18n="About">About</h3>
       <p class="muted small" id="aboutText"></p>
+      <p class="muted small" id="updateText"></p>
+      <div class="row">
+        <button type="button" class="btn ghost" id="checkUpdates" data-i18n="Check for updates">Check for updates</button>
+        <a class="btn ghost" id="openRelease" href="https://github.com/MycoPixel/DriveSync/releases" target="_blank" rel="noopener" data-i18n="Open releases page">Open releases page</a>
+      </div>
     </div>
   </section>
 </main>

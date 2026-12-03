@@ -305,3 +305,45 @@ def test_config_rejects_bad_schedule(home):
     with pytest.raises(SystemExit) as exc:
         main(["config", "set", "active_from=8am"])
     assert "HH:MM" in str(exc.value.code)
+
+
+# ---- update check -------------------------------------------------------
+def _fake_update(**over):
+    base = {"ok": True, "enabled": True, "current": "0.9.1",
+            "latest": "9.9.9", "update_available": True,
+            "url": "https://example.test/release",
+            "assets": [{"name": "drivesync_9.9.9-1_all.deb",
+                        "url": "https://example.test/deb"}],
+            "checked_at": 0, "cached": False, "stale": False, "error": None}
+    base.update(over)
+    return base
+
+
+def test_update_prints_release_and_download(home, monkeypatch, capsys):
+    from drivesync import updates
+    monkeypatch.setattr(updates, "check", lambda force=False: _fake_update())
+    main(["update"])
+    out = capsys.readouterr().out
+    assert "9.9.9 is available" in out
+    assert "download: https://example.test/release" in out
+    assert "drivesync_9.9.9-1_all.deb" in out
+
+
+def test_update_json_is_machine_readable(home, monkeypatch, capsys):
+    import json
+    from drivesync import updates
+    monkeypatch.setattr(updates, "check", lambda force=False: _fake_update())
+    main(["update", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["latest"] == "9.9.9"
+    assert payload["update_available"] is True
+
+
+def test_update_force_reaches_the_checker(home, monkeypatch):
+    from drivesync import updates
+    seen = []
+    monkeypatch.setattr(updates, "check",
+                        lambda force=False: seen.append(force) or _fake_update(
+                            update_available=False))
+    main(["update", "--force"])
+    assert seen == [True]

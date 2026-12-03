@@ -101,7 +101,7 @@ if [ "${PURGE}" = "1" ]; then
 else
     if [ -d "${DATA_DIR}" ] && [ -n "$(ls -A "${DATA_DIR}" 2>/dev/null)" ]; then
         say "kept your sync data in ${DATA_DIR}"
-        note "config.json, state.db (accounts, pairs, tokens), locks"
+        note "config.json, credentials.json (OAuth client backup), state.db (accounts, pairs, tokens), locks"
         note "a reinstall picks it up automatically"
         note "delete it later with: rm -rf ${DATA_DIR}  — or rerun this script with --purge"
     else

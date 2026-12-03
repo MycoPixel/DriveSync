@@ -249,6 +249,14 @@ def test_desktop_window_builds_under_a_display(tmp_path):
         rec_sub = find_notebook(recovery)
         assert rec_sub is not None and rec_sub.get_n_pages() == 5
         assert app._startup_page in range(app.nb.get_n_pages())
+        # About page: update checker widgets are wired to the checker result
+        assert app.btn_check_update is not None
+        app._show_update_result({
+            "ok": True, "enabled": True, "current": "0.9.1",
+            "update_available": True, "latest": "9.9.9",
+            "url": "https://example.test/release", "error": None})
+        assert "9.9.9" in app.lbl_update.get_text()
+        assert app.btn_open_release.get_uri() == "https://example.test/release"
         app.win.destroy()
         print("window ok")
     """)

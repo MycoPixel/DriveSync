@@ -5,6 +5,29 @@ Older entries below 0.2.1 are summarized from the git history.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-02
+
+### Added
+- **Update checking.** `drivesync update [--force] [--json]` asks the public
+  GitHub releases API for the newest tag and prints the download link and
+  packaged assets. The dashboard's About card and desktop Options → About
+  expose the same check behind a button, with results cached locally (24 h
+  by default; `update_check_interval_hours`, 1–168) so no check runs while
+  the app starts. Only the app version is sent — never file or account data.
+  Disable it with `update_check_enabled=false` or
+  `DRIVE_SYNC_NO_UPDATE_CHECK=1`.
+- **Update controls in both settings UIs** — enable/disable automatic
+  checks and set the cache life from the dashboard or desktop Options.
+
+### Fixed
+- **The OAuth client survives an update or a cleaned data directory.**
+  `client_id`/`client_secret` are mirrored in a private `credentials.json`
+  beside `config.json`; if the config file is missing or was reset, the
+  values are restored from that backup or, as a last resort, from the OAuth
+  client carried in an already-authorized account's token. Reinstalling or
+  upgrading no longer means pasting the Google client again.
+- `drivesync audit` now also checks the credentials backup's permissions.
+
 ## [0.9.1] - 2026-12-01
 
 ### Fixed

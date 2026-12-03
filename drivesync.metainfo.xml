@@ -48,6 +48,22 @@
   <icon type="theme">drivesync</icon>
   <icon type="stock">drivesync</icon>
   <releases>
+    <release version="0.10.0" date="2026-12-02">
+      <description>
+        <p>
+          DriveSync can now check GitHub for a newer release, from the
+          terminal (<code>drivesync update</code>), the dashboard's About
+          card or the desktop About page. Results are cached and the check is
+          optional, so opening the app never waits on the network.
+        </p>
+        <p>
+          Updating the app no longer risks the Google OAuth client: the
+          client ID and secret are mirrored in a private backup beside the
+          configuration and can also be recovered from an authorized
+          account, so reinstalling no longer means pasting them again.
+        </p>
+      </description>
+    </release>
     <release version="0.9.1" date="2026-12-01">
       <description>
         <p>

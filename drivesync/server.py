@@ -24,9 +24,11 @@ from . import conflicts
 from . import engine
 from . import recovery
 from . import themes
+from . import updates
 from .auth import (AuthCancelled, AuthError, ReauthRequired,
                    access_token_persisting, interactive_auth, revoke_token,
-                   token_from_json, validate_client, whoami)
+                   restore_client_credentials, token_from_json, validate_client,
+                   whoami)
 from .config import db_path, load_config, save_config
 from .db import Store, parse_include_patterns, to_local
 from .drive import (Drive, DriveError, FOLDER_MIME, breadcrumbs,
@@ -132,6 +134,10 @@ def create_app(store: Store, worker=None, api_token=None):
     token = api_token or secrets.token_urlsafe(32)
     app.config["API_TOKEN"] = token
 
+    try:
+        restore_client_credentials(store, load_config())
+    except Exception:
+        pass
     try:
         store.configure_keyring(load_config().get("keyring_tokens", False))
     except Exception:
@@ -1046,6 +1052,23 @@ def create_app(store: Store, worker=None, api_token=None):
     @app.get("/api/settings")
     def settings_get():
         return jsonify({"ok": True, "settings": _public_settings(load_config())})
+
+    @app.get("/api/update")
+    def update_status():
+        """Latest GitHub release (cached; ``?refresh=1`` checks now)."""
+        if request.args.get("cached") in ("1", "true", "yes"):
+            result = updates.cached_result()
+            if result is None:
+                return jsonify({"ok": True, "update": None, "summary": "",
+                                "checked_at": ""})
+            return jsonify({"ok": True, "update": result,
+                            "summary": updates.summary(result),
+                            "checked_at": updates.checked_at_text(result)})
+        force = request.args.get("refresh") in ("1", "true", "yes")
+        result = updates.check(force=force)
+        return jsonify({"ok": True, "update": result,
+                        "summary": updates.summary(result),
+                        "checked_at": updates.checked_at_text(result)})
 
     @app.post("/api/settings")
     def settings_set():

@@ -63,6 +63,8 @@ DEFAULT_CONFIG = {
     "hook_timeout": 60,           # seconds before a hook is stopped
     "language": "en",             # interface language: en | es
     "start_at_login": False,      # XDG autostart entry (desktop sessions)
+    "update_check_enabled": True,  # ask GitHub releases for a newer version
+    "update_check_interval_hours": 24,  # cached check lifetime (1-168)
     # Desktop window state (GTK app only): restored on the next launch.
     "window_width": 900,
     "window_height": 640,
@@ -95,8 +97,59 @@ def config_path() -> Path:
     return app_dir() / "config.json"
 
 
+def credentials_path() -> Path:
+    """Private copy of the OAuth client, kept beside config.json.
+
+    Updates should never touch user data, but a reinstall or a hand-deleted
+    config.json used to mean pasting the client ID and secret again.  A tiny
+    backup survives that: config.json stays the normal source, this file only
+    fills the two credential keys when they are missing.
+    """
+    return app_dir() / "credentials.json"
+
+
 def db_path() -> Path:
     return app_dir() / "state.db"
+
+
+def _read_credentials():
+    try:
+        data = json.loads(credentials_path().read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {key: str(data.get(key) or "").strip()
+            for key in ("client_id", "client_secret")}
+
+
+def _write_credentials(cfg):
+    """Best-effort backup; removes it when the client is explicitly cleared."""
+    creds = {key: str(cfg.get(key) or "").strip()
+             for key in ("client_id", "client_secret")}
+    path = credentials_path()
+    if not any(creds.values()):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            pass
+        return
+    # a partial save (one field non-empty) keeps the other side's backup
+    previous = _read_credentials()
+    for key, value in creds.items():
+        if not value and previous.get(key):
+            creds[key] = previous[key]
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(creds, indent=2) + "\n", encoding="utf-8")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
 
 
 def load_config() -> dict:
@@ -109,6 +162,17 @@ def load_config() -> dict:
                 cfg.update({k: v for k, v in stored.items() if v is not None})
         except (json.JSONDecodeError, OSError):
             pass  # fall back to defaults; keep the app usable
+    if not (cfg.get("client_id") and cfg.get("client_secret")):
+        backup = _read_credentials()
+        for key, value in backup.items():
+            if value and not cfg.get(key):
+                cfg[key] = value
+    elif _read_credentials() != {
+            "client_id": str(cfg.get("client_id") or "").strip(),
+            "client_secret": str(cfg.get("client_secret") or "").strip()}:
+        # first launch after upgrading: mirror an already-configured client
+        # so the next update/cleanup cannot lose it
+        _write_credentials(cfg)
     return cfg
 
 
@@ -213,6 +277,15 @@ def save_config(cfg: dict) -> dict:
     if merged["language"] not in ("en", "es"):
         raise ValueError("language must be 'en' or 'es'")
     merged["start_at_login"] = bool(merged["start_at_login"])
+    merged["update_check_enabled"] = bool(merged["update_check_enabled"])
+    try:
+        update_hours = int(merged["update_check_interval_hours"])
+    except (TypeError, ValueError):
+        raise ValueError("update_check_interval_hours must be an integer")
+    if not (1 <= update_hours <= 168):
+        raise ValueError("update_check_interval_hours must be between 1 and "
+                         "168 hours")
+    merged["update_check_interval_hours"] = update_hours
 
     # desktop window geometry (GTK app): keep junk from killing launch and
     # stop a stale maximized size from making the next window huge
@@ -351,6 +424,7 @@ def save_config(cfg: dict) -> dict:
         os.chmod(config_path(), 0o600)
     except OSError:
         pass
+    _write_credentials(merged)
     return merged
 
 

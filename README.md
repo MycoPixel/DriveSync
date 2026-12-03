@@ -113,8 +113,8 @@ From a package (recommended — no terminal needed beyond the install command,
 and the software center can do even that):
 
 ```bash
-sudo apt install ./drivesync_0.9.1-1_all.deb      # Debian/Ubuntu/Mint
-sudo dnf install ./drivesync-0.9.1-1.noarch.rpm   # Fedora/RHEL/openSUSE
+sudo apt install ./drivesync_0.10.0-1_all.deb      # Debian/Ubuntu/Mint
+sudo dnf install ./drivesync-0.10.0-1.noarch.rpm   # Fedora/RHEL/openSUSE
 ```
 
 Packages install the app user-locally (`~/.local/share/drivesync`, venv
@@ -398,6 +398,7 @@ drivesync pairs add|list|set|remove   manage sync pairs
 drivesync sync [--pair N|--path DIR] [--full]
                                       run one sync pass now and exit
 drivesync status                      accounts, pairs, recent activity
+drivesync update [--force] [--json]   check GitHub for a newer release
 drivesync conflicts list|resolve      review/resolve .conflict-… copies
                                       (resolve <path> --keep copy|original|both)
 drivesync integrations [action]       install/remove Nautilus + Dolphin
@@ -411,6 +412,26 @@ drivesync audit [--fix]               credential/file-permission check
 drivesync doctor [--bundle [PATH]]    sanity-check the installation;
                                       --bundle writes a redacted support zip
 ```
+
+### Checking for updates
+
+`drivesync update` asks the public GitHub releases API for the newest tag
+and prints the download link (add `--json` for scripts). The dashboard's
+**About** card and the desktop **Options → About** page have the same check
+behind a button. Results are cached in the data directory, so opening the
+app does not hit the network; `--force` (or the dashboard button) checks
+now. The query carries only the app version, never account or file data.
+Turn it off with `drivesync config set update_check_enabled=false`, or set
+`update_check_interval_hours` (1–168, default 24) to change the cache life.
+
+Updating the app — apt/dnf, a new AppImage/Flatpak, or rerunning
+`install.sh` — replaces only program files. Your data directory
+(`~/.local/share/drivesync`: `config.json`, `state.db`, tokens) is left
+alone, so the OAuth client and signed-in accounts carry over. As a safety
+net, the client ID/secret are also mirrored in a private `credentials.json`
+beside `config.json`; if `config.json` is ever lost, DriveSync restores the
+client from that backup (or from an authorized account's stored token)
+instead of asking you to paste it again.
 
 ### Read-only FUSE mount (optional)
 

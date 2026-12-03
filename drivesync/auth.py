@@ -395,3 +395,46 @@ def validate_client(client_id, client_secret):
 
 def token_from_json(raw):
     return json.loads(raw) if isinstance(raw, str) else raw
+
+
+def restore_client_credentials(store, cfg=None):
+    """Refill missing client_id/client_secret from an authorized account.
+
+    Tokens saved by `interactive_auth` carry the OAuth client that created
+    them, so losing config.json (an old installer, a hand-cleaned data dir)
+    no longer forces the user to paste the values again. Returns the
+    (possibly rewritten) config; never raises.
+    """
+    from .config import load_config, update_config
+
+    current = dict(cfg or load_config())
+    if current.get("client_id") and current.get("client_secret"):
+        return current
+    try:
+        accounts = store.accounts() if store is not None else []
+    except Exception:
+        accounts = []
+    for account in accounts:
+        try:
+            raw = account["token_json"]
+            token = token_from_json(raw)
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        if not isinstance(token, dict):
+            continue
+        client_id = str(token.get("client_id") or "").strip()
+        client_secret = str(token.get("client_secret") or "").strip()
+        if not (client_id and client_secret):
+            continue
+        try:
+            restored = update_config(client_id=client_id,
+                                     client_secret=client_secret)
+        except (ValueError, OSError):
+            return current
+        try:
+            store.log(None, "client-restored", "",
+                      "OAuth client restored from the authorized account")
+        except Exception:
+            pass
+        return restored
+    return current

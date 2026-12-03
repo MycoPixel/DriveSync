@@ -4,7 +4,8 @@ import os
 
 import pytest
 
-from drivesync.config import config_path, db_path, load_config, save_config
+from drivesync.config import (config_path, credentials_path, db_path,
+                               load_config, save_config)
 from drivesync.db import Store
 from drivesync.security import apply_fixes, audit, safe_join
 
@@ -50,13 +51,16 @@ def test_audit_reports_and_fixes_permissions(tmp_path, monkeypatch):
         assert report["ok"], [c for c in report["checks"] if not c["ok"]]
 
         os.chmod(config_path(), 0o644)
+        os.chmod(credentials_path(), 0o644)
         os.chmod(db_path(), 0o644)
         report = audit(store)
         assert not report["ok"]
         failed = {c["name"] for c in report["checks"] if not c["ok"]}
-        assert {"config private", "state database private"} <= failed
-        assert apply_fixes(report) >= 2
+        assert {"config private", "OAuth client backup private",
+                "state database private"} <= failed
+        assert apply_fixes(report) >= 3
         assert (config_path().stat().st_mode & 0o777) == 0o600
+        assert (credentials_path().stat().st_mode & 0o777) == 0o600
         assert (db_path().stat().st_mode & 0o777) == 0o600
     finally:
         store.close()
