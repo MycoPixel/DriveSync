@@ -293,6 +293,47 @@ input[type="search"],input[type="text"],input[type="number"],input[type="passwor
 @media(max-width:760px){.dashboard-metrics{grid-template-columns:1fr 1fr}}
 @media(max-width:460px){.dashboard-metrics{grid-template-columns:1fr}}
 
+.onboarding{margin-bottom:16px}
+.onboarding-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.onboarding-progress{white-space:nowrap;border-radius:999px;padding:4px 10px;background:var(--accent-soft);color:var(--accent-ink);font-size:12px;font-weight:800}
+.onboarding-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.onboarding-step{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px}
+.onboarding-step.complete{background:color-mix(in srgb,var(--ok) 8%,transparent);border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+.onboarding-step.active{border-color:var(--accent)}
+.step-number{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:12px;font-weight:800}
+.onboarding-step.complete .step-number{background:var(--ok);color:#fff}
+.onboarding-step div{display:flex;flex-direction:column;min-width:0}
+.onboarding-step small{line-height:1.25}
+.advanced-settings{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.advanced-settings summary{cursor:pointer;font-weight:700}
+.advanced-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.advanced-grid label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600}
+.advanced-grid input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+
+.worker-summary{display:flex;flex-direction:column;gap:10px}
+.worker-primary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.worker-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+.worker-detail-grid div{display:flex;flex-direction:column}
+.worker-detail-grid small{color:var(--muted)}
+.empty-action{display:flex;align-items:center;justify-content:space-between;gap:12px}
+
+@media(max-width:760px){
+  .topbar{gap:8px}
+  .topbar #paletteBtn{max-width:142px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}
+  .tabs button{flex:0 0 auto;border-radius:10px}
+  .onboarding-steps{grid-template-columns:1fr 1fr}
+  .advanced-grid{grid-template-columns:1fr}
+  .worker-detail-grid{grid-template-columns:1fr}
+}
+@media(max-width:460px){
+  .topbar{flex-wrap:wrap}
+  .topbar #paletteBtn{order:3;width:100%;max-width:none}
+  .onboarding-steps{grid-template-columns:1fr}
+  .onboarding-step{grid-template-columns:auto 1fr auto}
+  .empty-action{align-items:flex-start;flex-direction:column}
+}
+
 /* Phase 2.5 — Drive browser: inline filter labels, clickable breadcrumbs,
    hoverable folder rows. The controls row wraps on narrow screens. */
 label.inline{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:13.5px}

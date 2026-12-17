@@ -163,6 +163,32 @@ function setMsg(id, text, cls) {
    HTML for the data-i18n-html labels (authored here, never user input). */
 const ES = {
   "Dashboard": "Panel",
+  "Getting started": "Primeros pasos",
+  "Complete these steps to start syncing safely.": "Completa estos pasos para comenzar a sincronizar de forma segura.",
+  "Setup complete — DriveSync is ready.": "Configuración completa — DriveSync está listo.",
+  "Connect Google": "Conectar Google",
+  "Authorize your own Google account.": "Autoriza tu propia cuenta de Google.",
+  "Connect": "Conectar",
+  "Choose folders": "Elegir carpetas",
+  "Create a local and Drive folder pair.": "Crea un par con una carpeta local y otra de Drive.",
+  "Create pair": "Crear par",
+  "Review first sync": "Revisar primera sincronización",
+  "Check uploads, downloads and deletions.": "Revisa subidas, descargas y eliminaciones.",
+  "Review": "Revisar",
+  "Start syncing": "Comenzar sincronización",
+  "Resume your pair or run Sync now.": "Reanuda el par o pulsa Sincronizar ahora.",
+  "Start": "Iniciar",
+  "{done} / 4": "{done} / 4",
+  "Attention needed": "Requiere atención",
+  "Syncing now": "Sincronizando ahora",
+  "Sync paused": "Sincronización en pausa",
+  "Healthy and waiting": "Correcto y esperando",
+  "Last sync": "Última sincronización",
+  "Next sync": "Próxima sincronización",
+  "Changes": "Cambios",
+  "Check interval": "Intervalo de comprobación",
+  "{n} seconds": "{n} segundos",
+  "Advanced settings": "Ajustes avanzados",
   "Google accounts": "Cuentas de Google",
   "Failed pairs": "Pares con última sincronización fallida",
   "Failed or conflicted pairs": "Pares con errores o conflictos",
@@ -1150,6 +1176,34 @@ let state = { accounts: [], pairs: [], events: [], newScope: [],
     items: [], search: null, loading: false } };
 
 /* ---------- dashboard ---------- */
+function updateOnboarding() {
+  const card = $("#onboardingCard");
+  if (!card) return;
+  const accountDone = state.accounts.length > 0;
+  const pairDone = state.pairs.length > 0;
+  const reviewDone = state.pairs.some((p) => p.last_sync);
+  const syncDone = state.pairs.some((p) => p.enabled && stateText(p) === t("enabled"));
+  const steps = [
+    [$("#onboardingAccountStep"), accountDone],
+    [$("#onboardingPairStep"), pairDone],
+    [$("#onboardingReviewStep"), reviewDone],
+    [$("#onboardingSyncStep"), syncDone],
+  ];
+  let completed = 0;
+  let nextPending = null;
+  steps.forEach(([el, done]) => {
+    el.classList.toggle("complete", done);
+    el.classList.toggle("active", !done && !nextPending);
+    if (done) completed += 1;
+    else if (!nextPending) nextPending = el;
+  });
+  $("#onboardingProgress").textContent = T("{done} / 4", { done: completed });
+  $("#onboardingSummary").textContent = completed === 4
+    ? t("Setup complete — DriveSync is ready.")
+    : t("Complete these steps to start syncing safely.");
+  card.classList.toggle("hidden", completed === 4);
+}
+
 async function loadDashboard() {
   try {
     const st = await api("/api/status");
@@ -1166,32 +1220,37 @@ async function loadDashboard() {
     const ls = w.last_stats ? T("{u} pushed · {q} pulled · {d} deleted · {c} conflicts",
       { u: w.last_stats.pushed, q: w.last_stats.pulled,
         d: w.last_stats.deleted, c: w.last_stats.conflicts }) : "—";
+    const health = w.last_error ? t("Attention needed")
+      : w.running ? t("Syncing now")
+      : w.paused ? t("Sync paused")
+      : t("Healthy and waiting");
     $("#workerStatus").innerHTML =
-      `<b>${esc(t("State"))}</b><span>${running}</span>
-       <b>${esc(t("Interval"))}</b><span>${st.interval}s</span>
-       <b>${esc(t("Last run"))}</b><span>${last}</span>
-       <b>${esc(t("Next run"))}</b><span>${next}</span>
-       <b>${esc(t("Last result"))}</b><span>${esc(ls)}</span>` +
+      `<div class="worker-summary">
+        <div class="worker-primary"><b>${esc(health)}</b>${running}</div>
+        <div class="worker-detail-grid">
+          <div><small>${esc(t("Last sync"))}</small><span>${esc(last)}</span></div>
+          <div><small>${esc(t("Next sync"))}</small><span>${esc(next)}</span></div>
+          <div><small>${esc(t("Changes"))}</small><span>${esc(ls)}</span></div>
+          <div><small>${esc(t("Check interval"))}</small><span>${esc(T("{n} seconds", { n: st.interval }))}</span></div>
+        </div>
+        ${w.last_error ? `<div class="msg err">${esc(w.last_error)}</div>` : ""}
+      </div>` +
       (w.peak_active
-        ? `<b>${esc(t("Peak throttle"))}</b><span>${
-            w.bandwidth_now_kb ? esc(w.bandwidth_now_kb + " KB/s")
-                               : esc(t("unlimited"))}</span>`
+        ? `<p class="muted small">${esc(t("Peak throttle"))}: ${esc(
+            w.bandwidth_now_kb ? w.bandwidth_now_kb + " KB/s" : t("unlimited"))}</p>`
         : "") +
       (w.network && w.network.metered
-        ? `<b>${esc(t("Network"))}</b><span class="msg err">${esc(
+        ? `<p class="msg err">${esc(
             w.network.action === "throttle"
               ? t("metered — throttled")
-              : t("metered — automatic sync paused"))}</span>`
-        : "") +
-      (w.digest && w.digest.last_message
-        ? `<b>${esc(t("Last digest"))}</b><span>${esc(w.digest.last_message)}</span>`
-        : "") +
-      (w.last_error ? `<b>${esc(t("Last error"))}</b><span class="msg err">${esc(w.last_error)}</span>` : "");
+              : t("metered — automatic sync paused"))}</p>`
+        : "");
   } catch (e) { $("#workerStatus").textContent = T("status unavailable: {err}", { err: e.message }); }
 
   try {
     const { accounts } = await api("/api/accounts");
     state.accounts = accounts;
+    updateOnboarding();
     $("#metricAccounts").textContent = accounts.length;
     $("#accountCards").innerHTML = accounts.length
       ? accounts.map((a) => {
@@ -1207,8 +1266,16 @@ async function loadDashboard() {
           return `<div class="acct"><span>📮 ${esc(a.email)}</span>
           <span class="muted small" ${a.error ? `title="${esc(a.error)}"` : ""}>${esc(a.name || "")}${extra}</span>${reconnect}</div>`;
         }).join("")
-      : `<p class="muted small">${esc(t("No Google account connected yet."))}</p>`;
+      : `<div class="empty-action">
+          <p class="muted small">${esc(t("No Google account connected yet."))}</p>
+          <button class="btn primary small" data-goto-empty="accounts">${esc(t("Connect account"))}</button>
+        </div>`;
     bindReconnectButtons();
+    document.querySelectorAll("[data-goto-empty]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        document.querySelector(`#tabs button[data-tab="${btn.dataset.gotoEmpty}"]`).click();
+      }));
+    updateOnboarding();
   } catch (e) { /* ignore */ }
 
   try {
@@ -1228,10 +1295,18 @@ async function loadDashboard() {
           <td><button class="btn ghost small" data-sync="${p.id}">${esc(t("Sync"))}</button>
               <button class="btn ghost small" data-conflicts="${p.id}">${esc(t("Conflicts"))}</button></td>
         </tr>`).join("")}</tbody></table>`
-      : `<p class="muted small">${esc(t("No sync pairs yet — add one in the \"Sync pairs\" tab."))}</p>`;
+      : `<div class="empty-action">
+          <p class="muted small">${esc(t("No sync pairs yet."))}</p>
+          <button class="btn primary small" data-goto-empty="pairs">${esc(t("Create pair"))}</button>
+        </div>`;
     bindSyncButtons();
     document.querySelectorAll("[data-conflicts]").forEach((b) =>
       b.addEventListener("click", () => openConflicts(+b.dataset.conflicts)));
+    document.querySelectorAll("[data-goto-empty]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        document.querySelector(`#tabs button[data-tab="${btn.dataset.gotoEmpty}"]`).click();
+      }));
+    updateOnboarding();
   } catch (e) { /* ignore */ }
 
   await renderEvents($("#recentEvents"), 12);
@@ -1250,6 +1325,7 @@ async function loadAccounts() {
   try {
     const { accounts } = await api("/api/accounts");
     state.accounts = accounts;
+    updateOnboarding();
     $("#accountsTable tbody").innerHTML = accounts.length
       ? accounts.map((a) => {
           const q = a.quota || {};
@@ -1472,6 +1548,7 @@ async function loadPairs() {
   try {
     const { pairs } = await api("/api/pairs");
     state.pairs = pairs;
+    updateOnboarding();
     const box = $("#pairsCards");
     if (!pairs.length) {
       box.innerHTML = `<p class="muted small">${esc(t("No sync pairs yet."))}</p>`;
@@ -1889,7 +1966,7 @@ $("#pairForm").addEventListener("submit", async (e) => {
   });
   if (!ok) return;
   try {
-    await api("/api/pairs", {
+    const created = await api("/api/pairs", {
       method: "POST",
       body: {
         account_id: +$("#pairAccount").value,
@@ -1916,6 +1993,7 @@ $("#pairForm").addEventListener("submit", async (e) => {
     state.newScope = [];
     $("#pairScopeSummary").value = t("Everything in this folder");
     loadPairs();
+    if (startPaused && created.pair) openPreview(created.pair.id);
   } catch (err) { setMsg("#pairFormMsg", err.message, "err"); }
 });
 
@@ -2914,6 +2992,17 @@ function humanBytes(n) {
 }
 
 /* ---------- boot ---------- */
+$("#onboardingAccountBtn").addEventListener("click", () =>
+  document.querySelector('#tabs button[data-tab="accounts"]').click());
+$("#onboardingPairBtn").addEventListener("click", () =>
+  document.querySelector('#tabs button[data-tab="pairs"]').click());
+$("#onboardingReviewBtn").addEventListener("click", () => {
+  const pair = state.pairs.find((p) => p.last_sync) || state.pairs[0];
+  if (pair) openPreview(pair.id);
+  else document.querySelector('#tabs button[data-tab="pairs"]').click();
+});
+$("#onboardingSyncBtn").addEventListener("click", () => $("#syncNowBtn").click());
+
 applyTheme();
 applyLang();
 loadThemeManifest().finally(() => loadAppearanceFromConfig());
