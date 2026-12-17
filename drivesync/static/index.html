@@ -44,6 +44,37 @@
     <b data-i18n="Read-only Drive access">Read-only Drive access</b>
     <span data-i18n="Uploads and remote deletes are disabled; pairs only download from Drive.">Uploads and remote deletes are disabled; pairs only download from Drive.</span>
   </div>
+  <section id="onboardingCard" class="card onboarding" aria-label="Getting started">
+    <div class="onboarding-head">
+      <div>
+        <h3 data-i18n="Getting started">Getting started</h3>
+        <p id="onboardingSummary" class="muted small" data-i18n="Complete these steps to start syncing safely.">Complete these steps to start syncing safely.</p>
+      </div>
+      <span id="onboardingProgress" class="onboarding-progress">0 / 4</span>
+    </div>
+    <div class="onboarding-steps">
+      <div id="onboardingAccountStep" class="onboarding-step">
+        <span class="step-number">1</span>
+        <div><b data-i18n="Connect Google">Connect Google</b><small class="muted" data-i18n="Authorize your own Google account.">Authorize your own Google account.</small></div>
+        <button id="onboardingAccountBtn" class="btn ghost small" data-i18n="Connect">Connect</button>
+      </div>
+      <div id="onboardingPairStep" class="onboarding-step">
+        <span class="step-number">2</span>
+        <div><b data-i18n="Choose folders">Choose folders</b><small class="muted" data-i18n="Create a local and Drive folder pair.">Create a local and Drive folder pair.</small></div>
+        <button id="onboardingPairBtn" class="btn ghost small" data-i18n="Create pair">Create pair</button>
+      </div>
+      <div id="onboardingReviewStep" class="onboarding-step">
+        <span class="step-number">3</span>
+        <div><b data-i18n="Review first sync">Review first sync</b><small class="muted" data-i18n="Check uploads, downloads and deletions.">Check uploads, downloads and deletions.</small></div>
+        <button id="onboardingReviewBtn" class="btn ghost small" data-i18n="Review">Review</button>
+      </div>
+      <div id="onboardingSyncStep" class="onboarding-step">
+        <span class="step-number">4</span>
+        <div><b data-i18n="Start syncing">Start syncing</b><small class="muted" data-i18n="Resume your pair or run Sync now.">Resume your pair or run Sync now.</small></div>
+        <button id="onboardingSyncBtn" class="btn primary small" data-i18n="Start">Start</button>
+      </div>
+    </div>
+  </section>
   <!-- DASHBOARD -->
   <section id="tab-dashboard" class="tab active" role="tabpanel" aria-label="Dashboard">
     <div class="dashboard-metrics" aria-label="Sync overview">
@@ -117,22 +148,27 @@
             <option value="both" data-i18n="Keep both copies">Keep both copies</option>
           </select>
         </label>
-        <label>
-          <span data-i18n-html="pair.bw">Bandwidth cap <span class="muted">(KB/s for this pair; empty = the global limit)</span></span>
-          <input id="pairBw" type="number" min="0" max="1048576">
-        </label>
-        <label>
-          <span data-i18n-html="pair.peakbw">Peak bandwidth cap <span class="muted">(KB/s inside this pair's peak window; empty = inherit)</span></span>
-          <input id="pairPeakBw" type="number" min="0" max="1048576">
-        </label>
-        <label>
-          <span data-i18n-html="pair.peakfrom">Peak window from <span class="muted">(HH:MM; empty = no pair window)</span></span>
-          <input id="pairPeakFrom" type="time">
-        </label>
-        <label>
-          <span data-i18n-html="pair.peakto">Peak window to <span class="muted">(may cross midnight)</span></span>
-          <input id="pairPeakTo" type="time">
-        </label>
+        <details class="advanced-settings">
+          <summary data-i18n="Advanced settings">Advanced settings</summary>
+          <div class="advanced-grid">
+            <label>
+              <span data-i18n-html="pair.bw">Bandwidth cap <span class="muted">(KB/s for this pair; empty = the global limit)</span></span>
+              <input id="pairBw" type="number" min="0" max="1048576">
+            </label>
+            <label>
+              <span data-i18n-html="pair.peakbw">Peak bandwidth cap <span class="muted">(KB/s inside this pair's peak window; empty = inherit)</span></span>
+              <input id="pairPeakBw" type="number" min="0" max="1048576">
+            </label>
+            <label>
+              <span data-i18n-html="pair.peakfrom">Peak window from <span class="muted">(HH:MM; empty = no pair window)</span></span>
+              <input id="pairPeakFrom" type="time">
+            </label>
+            <label>
+              <span data-i18n-html="pair.peakto">Peak window to <span class="muted">(may cross midnight)</span></span>
+              <input id="pairPeakTo" type="time">
+            </label>
+          </div>
+        </details>
         <label class="check">
           <input id="pairStartPaused" type="checkbox" checked>
           <span data-i18n="Start new pairs paused">Start new pairs paused</span>
